@@ -304,7 +304,7 @@ function drawBlur(ctx, sticker, baseCanvas, imgW, imgH, scale) {
   if (typeof ctx.filter === 'string') {
     const prev = ctx.filter;
     ctx.filter = `blur(${sigma.toFixed(2)}px)`;
-    ctx.drawImage(baseCanvas, rect.x, rect.y, rect.w, rect.h, dx, dy, dw, dh);
+    ctx.drawImage(baseCanvas, sx, sy, sw, sh, dx, dy, dw, dh);  // source in base px (= image px at scale), matching mosaic
     ctx.filter = prev;
   } else {
     ctx.restore();

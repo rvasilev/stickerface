@@ -76,9 +76,6 @@ v1 manual placement (images only — video is not supported):
   comes back. Its card is `pointer-events: none` (only the button is interactive), so
   it can never be the reason a press on the photo does nothing
 - Click to drop, drag the body to move, the corner to resize, the top dot to rotate
-- Full-resolution export: PNG (default) or JPEG (quality 0.92), always
-  composited at the source's natural size — **EXIF and GPS are dropped on
-  export**
 - "Apply layout to next photo": keeps the normalized sticker layout for the
   next image, warns if the aspect ratio differs by more than 5%
 - Undo/redo (command pattern, one entry per drag), layer list with
@@ -167,7 +164,7 @@ unit-tested at the store/render level.
 ```bash
 NODE_ENV=development npm install --include=dev   # required on this box
 npm test          # unit gate: vitest, pure modules, no DOM
-npm run e2e       # acceptance gate: real headless Chrome, 12 criteria
+npm run e2e       # acceptance gate: real headless Chrome, 27 criteria
 npm run serve     # then open http://localhost:8000
 ```
 
