@@ -14,7 +14,7 @@
     "serve": "python3 -m http.server 8000"
   },
   "devDependencies": {
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",

@@ -18,7 +18,7 @@ WASM still works.
 
 | Package | Version | License | Size | Why |
 |---|---|---|---|---|
-| `vitest` | ^3.2.4 | MIT | dev | unit gate (already in use) |
+| `vitest` | ^5.1.2 | MIT | dev | unit gate (already in use). 5.x makes `vite` a **required peer** (npm installs it automatically); the project still declares no direct dependency on it. |
 | `stackblur-canvas` | 3.0.0 | MIT | ~10 KB | **only if** Safari < 18 support matters: `ctx.filter` is Chrome 52+/Firefox 49+ but Safari 18+. Gate it behind `typeof ctx.filter === 'string'`, never a UA sniff, and prefer the native filter when present (StackBlur has known hard-edge artefacts under a clip). |
 
 Everything else in the current build is platform API: `Canvas2D`,
