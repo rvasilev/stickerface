@@ -347,15 +347,37 @@ highest-value manual-mode feature: a family photo set is 10 near-identical shots
 
 ## v2 — detection (not in this milestone)
 
-- MediaPipe Tasks Vision `FaceDetector` (`blaze_face_short_range.tflite`,
-  Apache-2.0, ~230 KB), **self-hosted** from `assets/models/` — no CDN, or the
-  "nothing leaves your machine" claim is false.
+- MediaPipe Tasks Vision `FaceDetector`, Apache-2.0, **self-hosted** from
+  `assets/models/` — no CDN, or the "nothing leaves your machine" claim is false. The
+  family ships three: `blaze_face_short_range` (tuned for close faces — the one this
+  plan named) and `blaze_face_full_range` with a `_sparse` sibling, both aimed at
+  "full-range images, like those taken with a back-facing phone camera" — which is what
+  a camera-roll photo IS. Sizes are measured in `docs/DEPS.md`; which one ships is a
+  MEASUREMENT, not a taste call: a fixture with one distant face through each, and the
+  smallest that holds recall.
 - Auto-place on every detection; `expand` slider (default +20%) to cover chin/ears.
 - Detections stay *adoptable* (click a box → becomes an editable sticker) and
   *ignorable* (drop an ignore region for a false positive) — the manual
   affordances are never removed.
 - Detection is opt-in and lazy: the model is fetched only when the user clicks
   "Detect faces".
+
+## v3 — expression-matched emoji (an idea, not a milestone)
+
+The emoji can be chosen from the face's EXPRESSION, which is a different model from the detector.
+MediaPipe ships it as its own task: the **Face Landmarker** bundle (`face_landmarker.task`, 3.58 MB
+measured, self-hosted like everything else) is BlazeFace short-range + a 478-landmark mesh model + a
+blendshape model, and it outputs **52 ARKit blendshape coefficients** (`mouthSmileLeft/Right`,
+`jawOpen`, `browDownLeft`, `eyeBlinkLeft`, …) in `[0,1]`, plus the 478 3D landmarks.
+
+- **Blendshapes are coefficients, not emotions** — the mood→emoji layer is OURS to write, as a table
+  plus an argmax over the scores. That is a pure function, so it belongs in the unit-tested core with
+  no extra model and no extra dependency.
+- **A gotcha to encode:** the coefficients' `*Left`/`*Right` refer to the SUBJECT's face, not the
+  viewer's, so a mirrored input inverts them.
+- **v3 supersedes v2's detector choice** — the landmarker bundle contains BlazeFace itself, so a
+  workflow needing landmarks or expressions loads one bundle, not two. Do not over-invest in v2's
+  detector pick on the assumption it is permanent.
 
 ## Disabled in v1 (2026-11-13)
 
@@ -429,9 +451,9 @@ Ideas worth having (ideas only; credit `emojiface.us` if any lands):
   lets a first-time visitor try the tool without hunting for a photo; the empty stage here only says
   "choose a photo". Two or three committed sample photos, no network — the cheapest and largest
   onboarding win on the list.
-- **Expression-matched emoji (a v3 idea).** They ship it for real: `faceExpressionNet` picks the
-  emoji from the detected expression (the *random* pick applies only to their Labubu mode). That is a
-  model beyond MediaPipe's detection, so it is a third milestone, not v2.
+- **Expression-matched emoji (v3).** They ship it for real: `withFaceExpressions()` gives face-api's
+  seven LABELLED emotions, and `auto` mode takes `argmax(expressions)` → an `expressionMap` table → an
+  emoji file (the `random_labubu` branch is the only random one). See the v3 section below.
 - **Coverage beyond the detected box.** Their copy states the rule plainly — *"each mask is expanded
   beyond the detected face so hair, ears and chin stay covered"* — with a strength control (default
   6). M4's `expand` slider takes the rule AND a generous default from this; the sentence is worth

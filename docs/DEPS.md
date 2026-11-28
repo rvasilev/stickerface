@@ -29,7 +29,8 @@ Everything else in the current build is platform API: `Canvas2D`,
 
 | Package | License | Size | Notes |
 |---|---|---|---|
-| `@mediapipe/tasks-vision` | Apache-2.0 | 130 KB JS glue + ~3 MB wasm + 230 KB `blaze_face_short_range.tflite` | The right detector. **Self-host every file** (no CDN) or the "nothing leaves your machine" claim is false. Load lazily on "Detect faces". |
+| `@mediapipe/tasks-vision` | Apache-2.0 | 130 KB JS glue + ~3 MB wasm; detector files measured 2026-11-28: `blaze_face_short_range.tflite` 0.22 MB, `blaze_face_full_range.tflite` 1.03 MB, `blaze_face_full_range_sparse.tflite` 0.65 MB | The right detector. **Self-host every file** (no CDN) or the "nothing leaves your machine" claim is false. Load lazily on "Detect faces". Full-range suits a camera-roll photo better than short-range but costs 3–5x the bytes, so it is a measurement, not a default. The docs claim the sparse model is "roughly 60% smaller" than full-range; the published bytes are 0.65 vs 1.03 MB, i.e. **38%** smaller — that figure is not reproducible from the files, so trust the files. |
+| `@mediapipe/tasks-vision` — Face Landmarker bundle (v3) | Apache-2.0 | `face_landmarker.task` 3.58 MB (measured), self-hosted | The only route to facial expressions, and it is one bundle (BlazeFace + a 478-landmark mesh model + a blendshape model) rather than the detector alone. What it outputs, and why the emotion label is still ours to write, is in `PLAN.md`'s v3 section. |
 
 ## Rejected, with reasons
 
