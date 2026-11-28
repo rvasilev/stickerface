@@ -518,12 +518,17 @@ It is a real browser, a real file upload and real pixel assertions — see
 
 - **2026-11-28** — the deploy path moved into CI. Pages was `build_type: legacy` with source
   `{branch: main, /}`, so the live site was GitHub's OWN build of `main` — a different artifact from
-  the one the gates ran against, with nothing between them. `ci.yml` gains a `deploy` job that needs
-  `gates`, runs on `main` only, and stages `git archive HEAD` (the repository's own list of tracked
-  files, so the artifact cannot rot when a directory is added and cannot carry `node_modules` or
-  `.git`); the Pages source is switched to `workflow`, so the CI job is the only publisher. A `main`
-  push that fails a gate now publishes nothing and the live site keeps the last green revision.
-  Recorded in `AGENTS.md`'s branch section, with the "do not re-enable a branch-source build" rule.
+  the one the gates ran against, with nothing between them. `ci.yml` gains `build-pages` (needs
+  `gates`) and `deploy` (needs `build-pages`), both `main`-only; the build job stages `git archive
+  HEAD` (the repository's own list of tracked files, so the artifact cannot rot when a directory is
+  added and cannot carry `node_modules` or `.git`), and the Pages source is switched to `workflow`,
+  so the CI job is the only publisher. A `main` push that fails a gate now publishes nothing and the
+  live site keeps the last green revision. The two jobs are separate because `deploy-pages` looks the
+  artifact up through a results service that trails finalize by 0.3–5.8 s and returns "Found 0
+  artifact(s)" for an artifact that exists (`actions/deploy-pages#451`); the deploy job retries three
+  times in place, since re-running the job uploads a duplicate `github-pages` artifact and fails with
+  "Multiple artifacts". Recorded in `AGENTS.md`'s branch section, with the "do not re-enable a
+  branch-source build" rule.
 - **2026-11-28** — second prior-art survey: [`emojiface.us`](https://emojiface.us), a live,
   ad-monetised competitor in this niche (closed source, Vercel-static). Its served stack —
   `face-api.js` from `cdn.jsdelivr.net` plus `gtag`, AdSense, umami and a Google-hosted font, all under

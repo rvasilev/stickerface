@@ -96,11 +96,18 @@ for known reasons trains people to ignore it. So `devel` and `next` are gated wh
 pull request — or on demand with `gh workflow run ci.yml --ref <branch>`.
 
 **The deployed site is CI-deployed, and only ever from a green `main`.** Pages' source is
-`build_type: workflow`, so there is no second, ungated build path: the `deploy` job needs `gates`,
-runs on `main` only, and uploads the committed tree those gates verified (`git archive HEAD`, which
-is why the artifact cannot rot when a directory is added and cannot include `node_modules`). A push
-to `main` that fails a gate publishes nothing — the live site keeps the last green revision. Do not
-re-enable a branch-source Pages build: it would ship a different artifact from the one CI ran against.
+`build_type: workflow`, so there is no second, ungated build path: `build-pages` needs `gates`, the
+`deploy` job needs `build-pages`, both run on `main` only, and they upload the committed tree those
+gates verified (`git archive HEAD`, which is why the artifact cannot rot when a directory is added and
+cannot include `node_modules`). A push to `main` that fails a gate publishes nothing — the live site
+keeps the last green revision. Do not re-enable a branch-source Pages build: it would ship a different
+artifact from the one CI ran against.
+
+**Re-deploying: dispatch a fresh run, never "re-run failed jobs".** `deploy-pages` looks the artifact
+up through the Actions results service, which trails finalize by 0.3–5.8 s, so the deploy job carries
+three in-place attempts before it gives up (`continue-on-error` on the first two). Re-running a failed
+job instead re-uploads `github-pages` into the same run and dies with "Multiple artifacts". To
+re-deploy: `gh workflow run ci.yml --ref main`. Background: `actions/deploy-pages#451`.
 
 ## Conventions
 

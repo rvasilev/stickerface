@@ -274,28 +274,31 @@ jobs:
   # ---- the only thing that publishes -----------------------------------------
   # Pages used to be built BY GITHUB from the main branch ("legacy" build), so the
   # live site was a different artifact from the one these gates ran against, with
-  # no gate between them. This job runs on main only, AFTER `gates`, and uploads
-  # the committed tree the gates just verified. Pages' source is "workflow", so
-  # there is no second, ungated build path.
+  # no gate between them. The two jobs below replace that: they run on main only,
+  # after `gates`, and upload the committed tree the gates just verified. Pages'
+  # source is "workflow", so there is no second, ungated build path.
   #
   # `git archive HEAD` is the staging step deliberately: it is the repository's own
   # list of tracked files, so the artifact cannot rot when a directory is added (an
   # explicit copy list would silently stop shipping it), and it cannot include
   # node_modules or .git, both of which exist in the workspace by this point.
-  deploy:
+  #
+  # The build/deploy split is NOT cosmetic. deploy-pages looks the artifact up
+  # through the Actions results service, which lags finalize by 0.3–5.8s and keeps
+  # returning "Found 0 artifact(s)" for an artifact that plainly exists
+  # (actions/deploy-pages#451, live 2026-11-25 — the failing case was a lookup a few
+  # hundred ms after upload, which is exactly a same-job upload+deploy). A separate
+  # job puts seconds between them, as GitHub's other Pages starters already do, and
+  # the deploy job then retries in place. Re-running the whole job instead would
+  # upload a SECOND `github-pages` artifact and fail with "Multiple artifacts ...
+  # Artifact count is 2" — to re-deploy, dispatch a fresh run:
+  # `gh workflow run ci.yml --ref main`.
+  build-pages:
     needs: gates
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -311,5 +314,35 @@ jobs:
         with:
           path: _site
 
-      - id: deploy
+  deploy:
+    needs: build-pages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deploy1
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 10
+
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - if: steps.deploy2.outcome == 'failure'
+        run: sleep 30
+
+      - id: deploy3
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v5
