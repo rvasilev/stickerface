@@ -412,6 +412,39 @@ which anti-slop rule 3 forbids in `js/` — hoisted the duplicated `Shared`/`Sav
 `sw.js` (`npm run release`, `sf-66a877ba302c` → `sf-c53434ce0e59`) because the edits changed the
 shipped bytes.
 
+### EmojiFace.US — a live competitor, surveyed 2026-11-28
+
+[emojiface.us](https://emojiface.us) is a *different* thing from the GitHub project above: a closed,
+Vercel-hosted, ad-monetised web app in this exact niche (drag a photo, detect faces, cover them, one
+click). Nothing is adoptable as code — it is closed source — and its runtime stack is the shape
+invariants 2 and 3 exist to reject: `face-api.js` pulled from `cdn.jsdelivr.net`, plus `gtag`,
+AdSense, umami and a `fonts.googleapis.com` font, all loaded while the page claims *"no tracking —
+your photos never leave your device"*. Recorded in `docs/DEPS.md` as surveyed-and-rejected. The one
+thing it gets right is what this repo already requires: its detector weights are self-hosted at
+`./public/models`.
+
+Ideas worth having (ideas only; credit `emojiface.us` if any lands):
+
+- **M19 — sample photos in the empty state.** Their "No image? Try one of these" (six bundled demos)
+  lets a first-time visitor try the tool without hunting for a photo; the empty stage here only says
+  "choose a photo". Two or three committed sample photos, no network — the cheapest and largest
+  onboarding win on the list.
+- **Expression-matched emoji (a v3 idea).** They ship it for real: `faceExpressionNet` picks the
+  emoji from the detected expression (the *random* pick applies only to their Labubu mode). That is a
+  model beyond MediaPipe's detection, so it is a third milestone, not v2.
+- **Coverage beyond the detected box.** Their copy states the rule plainly — *"each mask is expanded
+  beyond the detected face so hair, ears and chin stay covered"* — with a strength control (default
+  6). M4's `expand` slider takes the rule AND a generous default from this; the sentence is worth
+  borrowing for the UI text.
+- **A "Solid block" mask** beside emoji/blur/pixelate: the cheapest, most private option, and it
+  belongs to the already-implemented blur/mosaic family. Its entry condition is the same style
+  re-exposure that unblocks the halftone idea.
+- **A cancel escape hatch.** "Esc to cancel", plus "taking longer than usual — you can cancel and try
+  a smaller photo": what v2 detection needs when a large photo stalls it.
+- **Show the privacy line at the moment of processing**, not only in a footer. One string.
+- **A result page + FAQ, and a Download / Upload New Image pairing.** The content/discovery layer
+  this repo has none of; mine their FAQ for the question list and write the answers fresh.
+
 ## Milestones
 
 | # | Deliverable | Gate | State |
@@ -433,6 +466,7 @@ shipped bytes.
 | **M16** | export SIZE and the WebP lossless tier: a long-edge size the user chooses (`Full resolution` default, `Large 2048 px`, `Web 1280 px`) plus WebP's `Lossless` tier. The two levers a measurement found actually decide a file, priced against the level dial: resolution is worth 83–95% of the bytes and the whole level range 78%; lossless WebP is 43.8% under PNG at identical pixels. The size claim is read at the ENCODER (the composited canvas), never off the status line | `tests/e2e/export-size-probe.js` = 9/9 — mutation: `undefined` instead of the chosen edge → **7/9**, exactly `sizeReachesTheEncoder` + `dimensionsAreReported` RED. `export-format-probe.js` still 7/7, `export-format.test.js` green | **done** (2026-11-15) |
 | **M17** | EXIF-rotated photos: a gate rather than a manual item — `tests/e2e/fixture-rotated.jpg` (`Orientation = 6`) + `tests/e2e/exif-probe.js`. The browser's orientation handling must reach the stage (portrait), the geometry (`naturalWidth/Height` are the oriented dimensions) and the export | `E2E_PROBE=tests/e2e/exif-probe.js npm run e2e` = **7/7**, and **4/7** when the probe is pointed at the un-rotated fixture | **done** (2026-11-28) |
 | **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27, `exif-probe` 7/7 | **done** (2026-11-28) |
+| **M19** | Sample photos in the empty stage ("no image? try one of these"): two or three committed sample photos so a first-time visitor can try the tool with no photo of their own — bundled assets, nothing fetched | a probe: a sample loads, takes a sticker and exports; the samples are precached for offline | not started |
 
 M11 (installable) and M12 (offline) shipped after M10; their records are in the status
 log below rather than as rows here.
@@ -445,6 +479,15 @@ It is a real browser, a real file upload and real pixel assertions — see
 
 ## Status log
 
+- **2026-11-28** — second prior-art survey: [`emojiface.us`](https://emojiface.us), a live,
+  ad-monetised competitor in this niche (closed source, Vercel-static). Its served stack —
+  `face-api.js` from `cdn.jsdelivr.net` plus `gtag`, AdSense, umami and a Google-hosted font, all under
+  a "no tracking" claim — is recorded in `docs/DEPS.md` as surveyed-and-rejected; nothing is adopted as
+  code, and the lesson recorded is that its one right instinct (detector weights self-hosted at
+  `./public/models`) is already this repo's rule. The IDEAS worth having are credited in the
+  "EmojiFace.US" note above: **M19** (sample photos in the empty stage — the one cheap, concrete win,
+  not started) promoted to a milestone, with coverage-beyond-the-box, a solid-block mask, a cancel
+  escape hatch and expression-matched emoji filed against M4 and v3.
 - **2026-11-28** — adoption from prior art (M17, M18). Surveyed
   [`Steve-Mr/EmojiFace`](https://github.com/Steve-Mr/EmojiFace) ("FaceMoji", GPL-3.0, 865 stars, a
   Kotlin Android app plus a React/Vite/`onnxruntime-web` web build): the same product in another
