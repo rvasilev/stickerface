@@ -379,6 +379,21 @@ blendshape model, and it outputs **52 ARKit blendshape coefficients** (`mouthSmi
   workflow needing landmarks or expressions loads one bundle, not two. Do not over-invest in v2's
   detector pick on the assumption it is permanent.
 
+**The glue, and why only one route is shippable.** BlazeFace alone yields geometry, never a mood:
+every route to an expression needs a SECOND model plus a crop/normalisation contract, so the question
+is which model, and what rights its weights carry. Licences checked 2026-11-28:
+
+| route | the glue | the WEIGHTS | verdict |
+|---|---|---|---|
+| MediaPipe Face Landmarker (above) | its own graph — a 146-of-478 landmark subset feeds the blendshape net | Apache-2.0, per the model card | **ship** |
+| box → eye-aligned crop → a small FER net over `onnxruntime-web` (two published precedents, both browser-side — see `docs/DEPS.md`) | ~10 lines: crop, resize, softmax | the LIBRARIES are clean (`onnxruntime-web` MIT, YuNet Apache-2.0) but the WEIGHTS are not — see Rejected in `docs/DEPS.md` | **no** |
+| `vladmandic/human` (MIT, maintained, does emotion) | one wrapper | tfjs-heavy family already rejected | no |
+| a ViT over the whole crop (`Xenova/facial_emotions_image_detection`) | none needed | no licence declared on the model card (a showcase page says Apache-2.0; the card does not), unknown fine-tune data, q8 ≈ 88 MB | no |
+
+Two rules for whoever builds it. **The crop is load-bearing, not the code** — EdgeLens says its crop is
+"calibrated so that it matches the framing of the training images", which is why the landmark route is
+also the more robust one. And **report the mood as an estimate, never as how someone feels.**
+
 ## Disabled in v1 (2026-11-13)
 
 Per user request, these controls are **hidden but implemented** (a layout carrying a
