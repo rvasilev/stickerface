@@ -402,11 +402,15 @@ FaceMoji's `exporter.ts` (its GPL code is untouched): when `navigator.canShare({
 that the browser can share FILES, hand the exported Blob to `navigator.share({ files })`; otherwise —
 or when the user cancels — download it, exactly as today. `shareOrDownload(blob, filename, nav,
 download)` lives in `js/export.js` and takes the platform AND the downloader as arguments, so every
-branch is unit-testable in node (which has no `navigator`); `js/ui.js`'s `doExport` reports which
+branch is unit-testable in node (which has no `navigator`), and `js/ui.js`'s `doExport` reports which
 happened in `#export-status` (`Shared <name> ...` / `Saved <name> ...`). Zero dependencies, a
-platform API. Gate: `tests/e2e/share-probe.js` — four criteria over injected fakes plus one that
-drives the real export button and proves the download path is unchanged on a browser with no file
-share — and `tests/share.test.js` in the unit gate.
+platform API. Landed and verified: unit **187 passed**, `share-probe.js` **5/5**, journey
+**27/27**, `exif-probe.js` **7/7**; the two gates were authored and committed RED first (5 failing
+unit cases, `shareOrDownload is not a function`) so they could not move under the implementer. The
+de-slop pass before landing reworded the new JSDoc — it had described the function as "testable",
+which anti-slop rule 3 forbids in `js/` — hoisted the duplicated `Shared`/`Saved` verb, and re-stamped
+`sw.js` (`npm run release`, `sf-66a877ba302c` → `sf-c53434ce0e59`) because the edits changed the
+shipped bytes.
 
 ## Milestones
 
@@ -428,7 +432,7 @@ share — and `tests/share.test.js` in the unit gate.
 | **M15** | "Start over": the reset an INSTALLED app has no other way to perform — back to the empty stage (and to "choose a photo") with the photo, stickers, history and carried layout cleared, two presses to discard, refused mid-gesture | `tests/e2e/reset-probe.js` = 7/7 (virgin-signature diff; dropping `pendingLayout` from the reset = RED and names that field) | **done** (2026-11-15) |
 | **M16** | export SIZE and the WebP lossless tier: a long-edge size the user chooses (`Full resolution` default, `Large 2048 px`, `Web 1280 px`) plus WebP's `Lossless` tier. The two levers a measurement found actually decide a file, priced against the level dial: resolution is worth 83–95% of the bytes and the whole level range 78%; lossless WebP is 43.8% under PNG at identical pixels. The size claim is read at the ENCODER (the composited canvas), never off the status line | `tests/e2e/export-size-probe.js` = 9/9 — mutation: `undefined` instead of the chosen edge → **7/9**, exactly `sizeReachesTheEncoder` + `dimensionsAreReported` RED. `export-format-probe.js` still 7/7, `export-format.test.js` green | **done** (2026-11-15) |
 | **M17** | EXIF-rotated photos: a gate rather than a manual item — `tests/e2e/fixture-rotated.jpg` (`Orientation = 6`) + `tests/e2e/exif-probe.js`. The browser's orientation handling must reach the stage (portrait), the geometry (`naturalWidth/Height` are the oriented dimensions) and the export | `E2E_PROBE=tests/e2e/exif-probe.js npm run e2e` = **7/7**, and **4/7** when the probe is pointed at the un-rotated fixture | **done** (2026-11-28) |
-| **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27 | in progress |
+| **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27, `exif-probe` 7/7 | **done** (2026-11-28) |
 
 M11 (installable) and M12 (offline) shipped after M10; their records are in the status
 log below rather than as rows here.

@@ -9,7 +9,7 @@ import {
   decodeCustomBitmap,
   paint,
 } from './render.js';
-import { exportImage, downloadBlob, cappedExportNote, levelValue, longEdge, readExportSettings, writeExportSettings } from './export.js';
+import { exportImage, shareOrDownload, cappedExportNote, levelValue, longEdge, readExportSettings, writeExportSettings } from './export.js';
 import {
   px,
   norm,
@@ -1909,10 +1909,11 @@ class CanvasApp {
       const { blob, filename, degraded, compositeSize, format: actual } = await exportImage(
         this.store.state, this.bitmaps, this.customBitmaps, this._mimeFor(format), this.fallback, level, edge,
       );
-      downloadBlob(blob, filename);
+      const delivery = await shareOrDownload(blob, filename);
+      const verb = delivery === 'shared' ? 'Shared' : 'Saved';
       // Loud, never silent: when a limit binds, the export is lower resolution than
       // requested — say exactly what was exported and what was asked for, next to
-      // the saved line, and say WHICH limit did it.
+      // the result line, and say WHICH limit did it.
       // (export.js keeps this text in one place: cappedExportNote().)
       const capNote = cappedExportNote(compositeSize);
       // A browser with no encoder for the requested type answers with PNG and says NOTHING about it
@@ -1928,8 +1929,8 @@ class CanvasApp {
       const detail = `${this._formatName(format)}${levelNote}, ${dimsNote}, ${this._sizeLabel(blob.size)}`;
       this.setExportStatus(
         (degraded
-          ? `Saved ${filename} (${detail}) — metadata (EXIF/GPS) removed. ${degraded} sticker(s) had no drawable asset and were exported as a shaded block.`
-          : `Saved ${filename} (${detail}) — metadata (EXIF/GPS) removed.`)
+          ? `${verb} ${filename} (${detail}) — metadata (EXIF/GPS) removed. ${degraded} sticker(s) had no drawable asset and were exported as a shaded block.`
+          : `${verb} ${filename} (${detail}) — metadata (EXIF/GPS) removed.`)
         + fallbackNote
         + (capNote ? ` ${capNote}` : ''),
       );

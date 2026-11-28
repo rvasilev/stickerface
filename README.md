@@ -66,6 +66,10 @@ v1 manual placement (images only — video is not supported):
   than its lossy levels, still about **44% smaller than PNG** for identical pixels. Every export
   reports the file size it really wrote, and a browser with no WebP encoder (every Safari so far)
   saves a PNG **and tells you** — no `.webp` file containing PNG bytes
+- **Share the export straight into another app** on a browser that can share files — the photo goes
+  to the platform share sheet (Photos, Messages, AirDrop, WhatsApp, …) instead of the Downloads
+  folder, and the status line says which happened. A desktop, or a browser with no file sharing,
+  saves it exactly as before
 - **"Start over"** — back to the empty stage to pick another photo, with the photo, the stickers
   and the undo history cleared. Two presses, because one press would discard your work
 - **A first-run coach mark**, once per browser: the first photo explains that one
