@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest a change. Read the "What I'll decline" list in CONTRIBUTING.md first.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that the app makes hard or impossible?
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like to happen
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What else you considered
+      description: Including doing nothing, or something outside the app.
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints this idea has to respect
+      description: These are the project's invariants, not preferences — see CONTRIBUTING.md.
+      options:
+        - label: It needs no runtime dependency.
+          required: true
+        - label: It makes no network call at runtime.
+          required: true
+        - label: It keeps photos on the device.
+          required: true

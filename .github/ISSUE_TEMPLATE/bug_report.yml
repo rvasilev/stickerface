@@ -1,0 +1,63 @@
+name: Bug report
+description: Something behaved differently from what the README says it does.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Don't attach a photo of a real person without their consent.** If you can,
+        reproduce the problem with a drawing, an object, or a synthetic face — the code
+        paths are the same.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the site (or a local server) in …
+        2. Choose a photo with …
+        3. Click …
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS, with versions
+      placeholder: Firefox 143 on Arch Linux / Safari on iOS 26
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      options:
+        - The live site (rvasilev.github.io/stickerface)
+        - A local server (python3 -m http.server)
+        - Installed as an app (PWA)
+    validations:
+      required: true
+
+  - type: textarea
+    id: console
+    attributes:
+      label: Anything in the browser console?
+      description: Paste errors if there are any. Leave blank if there aren't.
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the existing issues for this.
+        - label: This is not a security issue — those go to SECURITY.md, not here.
+          required: true

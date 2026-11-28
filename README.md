@@ -195,6 +195,15 @@ Nothing leaves the tab. There is no server, no analytics, no remote font or mode
 fetch. The exported file is re-encoded through a canvas, which strips EXIF
 metadata including GPS coordinates.
 
+## Contributing
+
+Issues and pull requests are welcome. `CONTRIBUTING.md` has the rules — no runtime
+dependencies, no network calls, no build step, tests before talk — and, just as
+usefully, the list of what gets declined and why. Participation is covered by
+`CODE_OF_CONDUCT.md`. Vulnerabilities go through `SECURITY.md`, never a public issue.
+
+Not sure whether something is a bug? Open an issue anyway; that's what it's for.
+
 ## Credits
 
 - Emoji artwork: [Twemoji](https://github.com/jdecked/twemoji) by X Corp. and
@@ -205,4 +214,5 @@ metadata including GPS coordinates.
 
 ## License
 
-MIT — see `LICENSE`.
+MIT — see `LICENSE`. Bundled emoji artwork (`assets/emoji/*.svg`) is Twemoji under
+**CC-BY 4.0** and is *not* covered by the MIT license — see `assets/emoji/ATTRIBUTION.md`.
