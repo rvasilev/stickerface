@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/rvasilev/stickerface/security/advisories/new
+    about: Report it privately. Never in a public issue.
+  - name: How to contribute, and what gets declined
+    url: https://github.com/rvasilev/stickerface/blob/main/CONTRIBUTING.md
+    about: The dependency, privacy and no-build rules — worth reading before a big PR.

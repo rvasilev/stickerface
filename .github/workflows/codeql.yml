@@ -1,0 +1,29 @@
+name: CodeQL
+
+# Static analysis (SAST). There is no build step, so `build-mode: none` — the source
+# is the artifact. Weekly rather than per-push for the scheduled scan: the repo's
+# attack surface only changes when the code does, and PR/push runs already cover that.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@v4
