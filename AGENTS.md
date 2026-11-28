@@ -85,14 +85,22 @@ unit tests while the product's only job was dead (see "Pitfalls" below).
 
 Three, all on origin, all forked from `main`:
 
-- **`main`** — the baseline origin, and the only branch that ships: GitHub Pages builds from it
-  (`source: main`, `/`) and CI runs every gate on pushes to it. Nothing unfinished lands here.
+- **`main`** — the baseline origin, and the only branch that ships: CI runs every gate on pushes to
+  it, and the SAME workflow's `deploy` job publishes the site afterwards. Nothing unfinished lands
+  here.
 - **`devel`** — unfinished v1 work. Expected to be red sometimes; that is what it is for.
 - **`next`** — v2, based on `main`.
 
 CI's push trigger is `[main]` on purpose (see the note at the top of `ci.yml`): a CI that fails
 for known reasons trains people to ignore it. So `devel` and `next` are gated when they reach a
 pull request — or on demand with `gh workflow run ci.yml --ref <branch>`.
+
+**The deployed site is CI-deployed, and only ever from a green `main`.** Pages' source is
+`build_type: workflow`, so there is no second, ungated build path: the `deploy` job needs `gates`,
+runs on `main` only, and uploads the committed tree those gates verified (`git archive HEAD`, which
+is why the artifact cannot rot when a directory is added and cannot include `node_modules`). A push
+to `main` that fails a gate publishes nothing — the live site keeps the last green revision. Do not
+re-enable a branch-source Pages build: it would ship a different artifact from the one CI ran against.
 
 ## Conventions
 

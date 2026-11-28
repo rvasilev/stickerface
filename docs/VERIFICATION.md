@@ -58,6 +58,8 @@ probe must never read as success).
 | `emoji-swap-probe.js` — the picker EDITS the selected sticker: the artwork and the painted pixel change in place, geometry and z do not, it is one undo step, the layer row's visible name follows, the highlight follows the selection, and with nothing selected the click only arms the drop | 7 | green (2026-11-14) |
 | `desktop-zoom-probe.js` — the mouse wheel zooms the photo about the cursor (plain and Ctrl/Cmd, with the BROWSER not zooming), the frame and the canvas both follow, the page does not scroll, export is untouched, and a middle-button drag pans 1:1 and clamps rather than running away | 10 | green (2026-11-14) |
 | `polish-probe.js` — the panel is not a wall: `hidden` actually hides, sections collapse by real click, the emoji grid is capped, every control is ≥32px, every control type has a `:focus-visible` rule, one heading treatment, one number format, the nudge cluster reads ← ↑ ↓ →, and the stage hint is an instruction (≤2 real line boxes, and the device's own verb) | 11 desktop / 6 phone | green (2026-11-14) — the only probe with a **mode-aware criteria set**: a desktop claim like "the panel fits without scrolling" is simply false on a phone, where the panel is meant to scroll, so each run reports only what holds for its viewport (CI runs both) |
+| `exif-probe.js` — a JPEG tagged EXIF `Orientation = 6` displays ROTATED: the stored 1200x800 arrives on the stage as 800x1200, `naturalWidth/Height` are the ORIENTED dimensions every geometric read uses, the CSS box keeps that aspect, and the export is portrait at the oriented size | 7 | green (2026-11-28) — **falsified**: pointing the probe at the un-rotated `fixture.jpg` turns `orientationAppliedToStage`, `naturalSizeIsOriented` and `exportMatchesOrientedSize` RED (**4/7**) |
+| `share-probe.js` — the export is handed to the platform share sheet when `navigator.canShare({ files })` allows it, and DOWNLOADS when it does not or when the user cancels. Four criteria drive `shareOrDownload` with injected fakes (a platform and a downloader) because the real navigator cannot be given a working file share; the fifth drives the app's own export button and proves the download path is unchanged on a browser with no file share | 5 | green (2026-11-28) |
 
 `layout-probe.js`, `touch-diag-probe.js`, `diag-doubletap-probe.js`,
 `diag-mobile-metrics-probe.js`, `diag-zoom-internals-probe.js` and
@@ -612,7 +614,8 @@ rather than letting "no change" read as success.
   targets; the row gained a fourth control (the grip) in the same commit, so the
   row height follows the buttons rather than the reverse.
 - A 40 MP photo: preview stays interactive, export returns full-resolution output.
-- An EXIF-rotated JPEG and a non-Latin filename.
+- A non-Latin filename. (The EXIF-rotated JPEG that used to sit here is now GATED —
+  `exif-probe.js`.)
 - Keyboard-only run: drop a sticker, nudge, rotate, delete, undo.
 - Browser display scaling at 400 %.
 - Firefox — **never run**; the harness is Chrome-only, so this is unverified, not

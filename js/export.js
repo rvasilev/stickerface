@@ -379,3 +379,27 @@ export function downloadBlob(blob, filename) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
+
+/**
+ * Deliver an exported file: hand it to the platform share sheet when the browser can share files,
+ * else download it. `nav` and `download` are parameters — defaulting to the page's own navigator and
+ * downloadBlob — so the route is decided by what is passed in, never read from a global.
+ * @param {Blob} blob the exported file
+ * @param {string} filename its name, e.g. 'photo_stickerface.jpg'
+ * @param {{canShare?:function,share?:function}} [nav] the platform
+ * @param {function(Blob,string):void} [download] the fallback delivery
+ * @returns {Promise<'shared'|'downloaded'>}
+ */
+export async function shareOrDownload(blob, filename, nav = globalThis.navigator, download = downloadBlob) {
+  const file = new File([blob], filename, { type: blob.type });
+  if (typeof nav?.canShare === 'function' && nav.canShare({ files: [file] }) && typeof nav?.share === 'function') {
+    try {
+      await nav.share({ files: [file] });
+      return 'shared';
+    } catch {
+      // A cancelled share (AbortError) is not a failure: the download below still delivers it.
+    }
+  }
+  download(blob, filename);
+  return 'downloaded';
+}

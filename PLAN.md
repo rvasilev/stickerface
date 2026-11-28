@@ -347,15 +347,52 @@ highest-value manual-mode feature: a family photo set is 10 near-identical shots
 
 ## v2 — detection (not in this milestone)
 
-- MediaPipe Tasks Vision `FaceDetector` (`blaze_face_short_range.tflite`,
-  Apache-2.0, ~230 KB), **self-hosted** from `assets/models/` — no CDN, or the
-  "nothing leaves your machine" claim is false.
+- MediaPipe Tasks Vision `FaceDetector`, Apache-2.0, **self-hosted** from
+  `assets/models/` — no CDN, or the "nothing leaves your machine" claim is false. The
+  family ships three: `blaze_face_short_range` (tuned for close faces — the one this
+  plan named) and `blaze_face_full_range` with a `_sparse` sibling, both aimed at
+  "full-range images, like those taken with a back-facing phone camera" — which is what
+  a camera-roll photo IS. Sizes are measured in `docs/DEPS.md`; which one ships is a
+  MEASUREMENT, not a taste call: a fixture with one distant face through each, and the
+  smallest that holds recall.
 - Auto-place on every detection; `expand` slider (default +20%) to cover chin/ears.
 - Detections stay *adoptable* (click a box → becomes an editable sticker) and
   *ignorable* (drop an ignore region for a false positive) — the manual
   affordances are never removed.
 - Detection is opt-in and lazy: the model is fetched only when the user clicks
   "Detect faces".
+
+## v3 — expression-matched emoji (an idea, not a milestone)
+
+The emoji can be chosen from the face's EXPRESSION, which is a different model from the detector.
+MediaPipe ships it as its own task: the **Face Landmarker** bundle (`face_landmarker.task`, 3.58 MB
+measured, self-hosted like everything else) is BlazeFace short-range + a 478-landmark mesh model + a
+blendshape model, and it outputs **52 ARKit blendshape coefficients** (`mouthSmileLeft/Right`,
+`jawOpen`, `browDownLeft`, `eyeBlinkLeft`, …) in `[0,1]`, plus the 478 3D landmarks.
+
+- **Blendshapes are coefficients, not emotions** — the mood→emoji layer is OURS to write, as a table
+  plus an argmax over the scores. That is a pure function, so it belongs in the unit-tested core with
+  no extra model and no extra dependency.
+- **A gotcha to encode:** the coefficients' `*Left`/`*Right` refer to the SUBJECT's face, not the
+  viewer's, so a mirrored input inverts them.
+- **v3 supersedes v2's detector choice** — the landmarker bundle contains BlazeFace itself, so a
+  workflow needing landmarks or expressions loads one bundle, not two. Do not over-invest in v2's
+  detector pick on the assumption it is permanent.
+
+**The glue, and why only one route is shippable.** BlazeFace alone yields geometry, never a mood:
+every route to an expression needs a SECOND model plus a crop/normalisation contract, so the question
+is which model, and what rights its weights carry. Licences checked 2026-11-28:
+
+| route | the glue | the WEIGHTS | verdict |
+|---|---|---|---|
+| MediaPipe Face Landmarker (above) | its own graph — a 146-of-478 landmark subset feeds the blendshape net | Apache-2.0, per the model card | **ship** |
+| box → eye-aligned crop → a small FER net over `onnxruntime-web` (two published precedents, both browser-side — see `docs/DEPS.md`) | ~10 lines: crop, resize, softmax | the LIBRARIES are clean (`onnxruntime-web` MIT, YuNet Apache-2.0) but the WEIGHTS are not — see Rejected in `docs/DEPS.md` | **no** |
+| `vladmandic/human` (MIT, maintained, does emotion) | one wrapper | tfjs-heavy family already rejected | no |
+| a ViT over the whole crop (`Xenova/facial_emotions_image_detection`) | none needed | no licence declared on the model card (a showcase page says Apache-2.0; the card does not), unknown fine-tune data, q8 ≈ 88 MB | no |
+
+Two rules for whoever builds it. **The crop is load-bearing, not the code** — EdgeLens says its crop is
+"calibrated so that it matches the framing of the training images", which is why the landmark route is
+also the more robust one. And **report the mood as an estimate, never as how someone feels.**
 
 ## Disabled in v1 (2026-11-13)
 
@@ -378,6 +415,73 @@ blur patch still renders and exports; removing one `hidden` attribute in
   the tool and a programmatic `change` on the hidden file input adds no sticker
   (`toolCannotBeActivatedWhileHidden`, `customStickerCannotBeLoadedWhileHidden`).
 
+## Adoption from prior art (FaceMoji / EmojiFace) — 2026-11-28
+
+[FaceMoji](https://github.com/Steve-Mr/EmojiFace) (`Steve-Mr/EmojiFace`, **GPL-3.0**) is the same
+product in another stack: detect faces, cover them with emoji, offline, PWA. Nothing from it can be
+copied — the repo is GPL-3.0, its detector `derronqi/yolov8-face` is GPL-3.0, and YOLOv8/Ultralytics
+is AGPL-3.0 (all three surveyed in `docs/DEPS.md`), so any copy would relicense this MIT project. Two
+*ideas* are worth having (ideas are not copyrightable), and both are implemented fresh against the
+invariants here. Credit stays with the original project by name.
+
+**M17 — an EXIF-rotated photo: verified, not assumed.** `docs/VERIFICATION.md` carried "an
+EXIF-rotated JPEG" as an untested manual item. It is now a gate. `scripts/make-fixture.py` also
+writes `tests/e2e/fixture-rotated.jpg` — the unchanged pixels tagged `Orientation = 6` — and
+`tests/e2e/exif-probe.js` asserts that the browser lays the stored 1200x800 out as 800x1200, that
+`naturalWidth/Height` are the ORIENTED dimensions (every geometric read in `ui.js` uses those), that
+the CSS box keeps that aspect (invariant 6), and that the export is portrait at the oriented size.
+Measured on Chromium 157: **7/7 with no production change**, and the three orientation criteria go
+RED (4/7) when the probe is pointed at the un-rotated fixture — so this is a gate, not a claim, and
+the browser's own orientation handling is what makes the earlier assumption true.
+
+**M18 — deliver the export through the platform share sheet (Web Share).** The IDEA taken from
+FaceMoji's `exporter.ts` (its GPL code is untouched): when `navigator.canShare({ files })` reports
+that the browser can share FILES, hand the exported Blob to `navigator.share({ files })`; otherwise —
+or when the user cancels — download it, exactly as today. `shareOrDownload(blob, filename, nav,
+download)` lives in `js/export.js` and takes the platform AND the downloader as arguments, so every
+branch is unit-testable in node (which has no `navigator`), and `js/ui.js`'s `doExport` reports which
+happened in `#export-status` (`Shared <name> ...` / `Saved <name> ...`). Zero dependencies, a
+platform API. Landed and verified: unit **187 passed**, `share-probe.js` **5/5**, journey
+**27/27**, `exif-probe.js` **7/7**; the two gates were authored and committed RED first (5 failing
+unit cases, `shareOrDownload is not a function`) so they could not move under the implementer. The
+de-slop pass before landing reworded the new JSDoc — it had described the function as "testable",
+which anti-slop rule 3 forbids in `js/` — hoisted the duplicated `Shared`/`Saved` verb, and re-stamped
+`sw.js` (`npm run release`, `sf-66a877ba302c` → `sf-c53434ce0e59`) because the edits changed the
+shipped bytes.
+
+### EmojiFace.US — a live competitor, surveyed 2026-11-28
+
+[emojiface.us](https://emojiface.us) is a *different* thing from the GitHub project above: a closed,
+Vercel-hosted, ad-monetised web app in this exact niche (drag a photo, detect faces, cover them, one
+click). Nothing is adoptable as code — it is closed source — and its runtime stack is the shape
+invariants 2 and 3 exist to reject: `face-api.js` pulled from `cdn.jsdelivr.net`, plus `gtag`,
+AdSense, umami and a `fonts.googleapis.com` font, all loaded while the page claims *"no tracking —
+your photos never leave your device"*. Recorded in `docs/DEPS.md` as surveyed-and-rejected. The one
+thing it gets right is what this repo already requires: its detector weights are self-hosted at
+`./public/models`.
+
+Ideas worth having (ideas only; credit `emojiface.us` if any lands):
+
+- **M19 — sample photos in the empty state.** Their "No image? Try one of these" (six bundled demos)
+  lets a first-time visitor try the tool without hunting for a photo; the empty stage here only says
+  "choose a photo". Two or three committed sample photos, no network — the cheapest and largest
+  onboarding win on the list.
+- **Expression-matched emoji (v3).** They ship it for real: `withFaceExpressions()` gives face-api's
+  seven LABELLED emotions, and `auto` mode takes `argmax(expressions)` → an `expressionMap` table → an
+  emoji file (the `random_labubu` branch is the only random one). See the v3 section below.
+- **Coverage beyond the detected box.** Their copy states the rule plainly — *"each mask is expanded
+  beyond the detected face so hair, ears and chin stay covered"* — with a strength control (default
+  6). M4's `expand` slider takes the rule AND a generous default from this; the sentence is worth
+  borrowing for the UI text.
+- **A "Solid block" mask** beside emoji/blur/pixelate: the cheapest, most private option, and it
+  belongs to the already-implemented blur/mosaic family. Its entry condition is the same style
+  re-exposure that unblocks the halftone idea.
+- **A cancel escape hatch.** "Esc to cancel", plus "taking longer than usual — you can cancel and try
+  a smaller photo": what v2 detection needs when a large photo stalls it.
+- **Show the privacy line at the moment of processing**, not only in a footer. One string.
+- **A result page + FAQ, and a Download / Upload New Image pairing.** The content/discovery layer
+  this repo has none of; mine their FAQ for the question list and write the answers fresh.
+
 ## Milestones
 
 | # | Deliverable | Gate | State |
@@ -397,6 +501,9 @@ blur patch still renders and exports; removing one `hidden` attribute in
 | **M14** | export formats and compression levels: a third format (WebP) plus a per-format level the encoder actually honours. PNG gets an honest sentence instead of a dead control (measured: `toBlob` ignores the quality argument for PNG entirely), and the file extension follows what the browser PRODUCED — a browser with no WebP encoder answers with PNG silently | `tests/e2e/export-format-probe.js` = 7/7, `tests/export-format.test.js` green (Safari's fallback stubbed as a `blob.type`), `polish-probe` + the journey gate still green | **done** (2026-11-15) |
 | **M15** | "Start over": the reset an INSTALLED app has no other way to perform — back to the empty stage (and to "choose a photo") with the photo, stickers, history and carried layout cleared, two presses to discard, refused mid-gesture | `tests/e2e/reset-probe.js` = 7/7 (virgin-signature diff; dropping `pendingLayout` from the reset = RED and names that field) | **done** (2026-11-15) |
 | **M16** | export SIZE and the WebP lossless tier: a long-edge size the user chooses (`Full resolution` default, `Large 2048 px`, `Web 1280 px`) plus WebP's `Lossless` tier. The two levers a measurement found actually decide a file, priced against the level dial: resolution is worth 83–95% of the bytes and the whole level range 78%; lossless WebP is 43.8% under PNG at identical pixels. The size claim is read at the ENCODER (the composited canvas), never off the status line | `tests/e2e/export-size-probe.js` = 9/9 — mutation: `undefined` instead of the chosen edge → **7/9**, exactly `sizeReachesTheEncoder` + `dimensionsAreReported` RED. `export-format-probe.js` still 7/7, `export-format.test.js` green | **done** (2026-11-15) |
+| **M17** | EXIF-rotated photos: a gate rather than a manual item — `tests/e2e/fixture-rotated.jpg` (`Orientation = 6`) + `tests/e2e/exif-probe.js`. The browser's orientation handling must reach the stage (portrait), the geometry (`naturalWidth/Height` are the oriented dimensions) and the export | `E2E_PROBE=tests/e2e/exif-probe.js npm run e2e` = **7/7**, and **4/7** when the probe is pointed at the un-rotated fixture | **done** (2026-11-28) |
+| **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27, `exif-probe` 7/7 | **done** (2026-11-28) |
+| **M19** | Sample photos in the empty stage ("no image? try one of these"): two or three committed sample photos so a first-time visitor can try the tool with no photo of their own — bundled assets, nothing fetched | a probe: a sample loads, takes a sticker and exports; the samples are precached for offline | not started |
 
 M11 (installable) and M12 (offline) shipped after M10; their records are in the status
 log below rather than as rows here.
@@ -409,6 +516,40 @@ It is a real browser, a real file upload and real pixel assertions — see
 
 ## Status log
 
+- **2026-11-28** — the deploy path moved into CI. Pages was `build_type: legacy` with source
+  `{branch: main, /}`, so the live site was GitHub's OWN build of `main` — a different artifact from
+  the one the gates ran against, with nothing between them. `ci.yml` gains a `deploy` job that needs
+  `gates`, runs on `main` only, and stages `git archive HEAD` (the repository's own list of tracked
+  files, so the artifact cannot rot when a directory is added and cannot carry `node_modules` or
+  `.git`); the Pages source is switched to `workflow`, so the CI job is the only publisher. A `main`
+  push that fails a gate now publishes nothing and the live site keeps the last green revision.
+  Recorded in `AGENTS.md`'s branch section, with the "do not re-enable a branch-source build" rule.
+- **2026-11-28** — second prior-art survey: [`emojiface.us`](https://emojiface.us), a live,
+  ad-monetised competitor in this niche (closed source, Vercel-static). Its served stack —
+  `face-api.js` from `cdn.jsdelivr.net` plus `gtag`, AdSense, umami and a Google-hosted font, all under
+  a "no tracking" claim — is recorded in `docs/DEPS.md` as surveyed-and-rejected; nothing is adopted as
+  code, and the lesson recorded is that its one right instinct (detector weights self-hosted at
+  `./public/models`) is already this repo's rule. The IDEAS worth having are credited in the
+  "EmojiFace.US" note above: **M19** (sample photos in the empty stage — the one cheap, concrete win,
+  not started) promoted to a milestone, with coverage-beyond-the-box, a solid-block mask, a cancel
+  escape hatch and expression-matched emoji filed against M4 and v3.
+- **2026-11-28** — adoption from prior art (M17, M18). Surveyed
+  [`Steve-Mr/EmojiFace`](https://github.com/Steve-Mr/EmojiFace) ("FaceMoji", GPL-3.0, 865 stars, a
+  Kotlin Android app plus a React/Vite/`onnxruntime-web` web build): the same product in another
+  stack, and **no reusable code** — the repo is GPL-3.0, its detector `derronqi/yolov8-face` is
+  GPL-3.0 and Ultralytics YOLOv8 is AGPL-3.0 (all recorded in `docs/DEPS.md`), so a copy would
+  relicense this MIT project. Two IDEAS were taken, implemented fresh against the invariants, and
+  credited. **M17** — the EXIF-rotated photo, until now an untested manual item, is a gate:
+  `scripts/make-fixture.py` also writes `tests/e2e/fixture-rotated.jpg` (the same pixels tagged
+  `Orientation = 6`) and `tests/e2e/exif-probe.js` asserts the browser's own orientation handling
+  reaches the stage (a stored 1200x800 arrives as 800x1200), the geometry (`naturalWidth/Height` are
+  the ORIENTED dimensions, which is what every read in `ui.js` uses), the CSS box aspect, and a
+  portrait export. Measured **7/7 with no production change**, and falsified by pointing the probe
+  at the un-rotated fixture → **4/7**, the three orientation criteria RED. **M18** (in progress) —
+  adopt Web Share as a delivery route for the export: `shareOrDownload(blob, filename, nav, download)`
+  in `js/export.js` with BOTH the platform and the downloader injectable, so node can unit-test every
+  branch while the browser keeps its real navigator; `js/ui.js`'s `doExport` reports which happened in
+  `#export-status`.
 - **2026-11-15** — the AUDIT + de-slop pass over the day's work (M16, the harness fix, the docs).
   Five findings, four fixed, one recorded. (1) **The export status reported the SETTING as the
   result** — `sizeNote = edge ? ', 1280 px' : ''` named the chosen long edge, so `Web 1280 px` on a
