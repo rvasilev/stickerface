@@ -1,18 +1,15 @@
 // E2E EXIF-orientation probe. Run with:
 //   E2E_PROBE=tests/e2e/exif-probe.js npm run e2e
 //
-// A JPEG tagged EXIF Orientation=6 must display ROTATED: a 1200x800 stored
-// image becomes 800x1200 on screen. The app loads via `new Image()`, so this
-// asserts the browser's own orientation handling reaches the stage, the app's
-// geometry, and the export — the three places a rotated photo would be wrong.
-// Nothing here is mocked; the export path really runs canvas.toBlob.
+// A JPEG tagged EXIF Orientation=6 must display ROTATED: 1200x800 stored becomes 800x1200 on
+// screen. The app loads via `new Image()`, so the tag must reach the stage, the geometry and the
+// export. Nothing is mocked; the export really runs canvas.toBlob.
 (async () => {
   const r = { steps: [], errors: [] };
   const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const log = (k, v) => r.steps.push([k, v]);
 
   try {
-    // --- load the rotated fixture through the app's real file input ----------
     const res = await fetch(`tests/e2e/fixture-rotated.jpg?cb=${Date.now()}`, { cache: 'no-store' });
     const blob = await res.blob();
     r.rotatedFixtureLoaded = res.ok && blob.size > 1000 && blob.type.startsWith('image/');
@@ -31,25 +28,19 @@
     log('backing', [canvas.width, canvas.height]);
     log('cssBox', [Math.round(rect.width), Math.round(rect.height)]);
 
-    // Orientation 6 turns the 1200x800 source into a PORTRAIT stage. A browser
-    // that ignored the tag would render 1200x800 -> landscape, so this is the
-    // criterion that can actually fail.
+    // Orientation 6 makes the stage PORTRAIT; ignoring the tag renders 1200x800 landscape.
     r.orientationAppliedToStage = canvas.height > canvas.width;
-
-    // And the CSS box must keep that aspect (invariant 6): a portrait backing
-    // store in a landscape box is a stretched photo to place against.
+    // The CSS box must keep that aspect (invariant 6), or stickers sit against a stretched photo.
     const distortion = (rect.width / rect.height) / (canvas.width / canvas.height);
     r.previewAspectPreserved = Math.abs(distortion - 1) < 0.02;
-
-    // The app reads naturalWidth/Height for all its geometry, so those must be
-    // the ORIENTED dimensions, not the stored ones.
+    // Every geometric read in ui.js uses naturalWidth/Height, so those must be the ORIENTED size.
     const app = window.__stickerface;
     const nw = app.image.naturalWidth;
     const nh = app.image.naturalHeight;
     log('natural', [nw, nh]);
     r.naturalSizeIsOriented = nh > nw && nw === canvas.width && nh === canvas.height;
 
-    // --- export must match the oriented size, and drop the tag --------------
+    // The export must match the oriented size: the re-encode drops the tag, not the pixels.
     let captured = null;
     const real = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (b) => { if (b instanceof Blob) captured = b; return real(b); };
@@ -57,7 +48,6 @@
     for (let i = 0; i < 120 && !captured; i++) await sleep(100);
     URL.createObjectURL = real;
     r.exportProducesBlob = !!captured;
-
     if (captured) {
       const out = await createImageBitmap(captured);
       log('export', [out.width, out.height]);

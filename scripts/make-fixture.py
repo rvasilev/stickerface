@@ -3,16 +3,11 @@
 
     python3 scripts/make-fixture.py
 
-Writes two files:
-
-- ``tests/e2e/fixture.jpg`` — 1200x800, flat background, one skin-tone blob
-  where a face would be, and a red square in the corner to detect any unintended
-  change in a region that no sticker should touch.
-- ``tests/e2e/fixture-rotated.jpg`` — the SAME pixels tagged EXIF
-  ``Orientation = 6``, so a viewer that honours the tag displays it as
-  800x1200 (portrait). It exists so the EXIF-orientation path is verified
-  rather than assumed: a browser that ignored the tag would lay the photo out
-  landscape, and stickers would then sit against a rotated face.
+`fixture.jpg` is 1200x800: a flat background, a skin-tone blob where a face
+would be, and a red corner square that detects any unintended change to a
+region no sticker should touch. `fixture-rotated.jpg` is those SAME pixels
+tagged EXIF Orientation=6, so a viewer that honours the tag shows it as
+800x1200 (portrait) — the EXIF-orientation gate's fixture.
 """
 from pathlib import Path
 
