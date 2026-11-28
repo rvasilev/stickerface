@@ -270,3 +270,46 @@ jobs:
           E2E_MOBILE: "1"
           E2E_PROBE: tests/e2e/coach-probe.js
         run: bash scripts/e2e.sh
+
+  # ---- the only thing that publishes -----------------------------------------
+  # Pages used to be built BY GITHUB from the main branch ("legacy" build), so the
+  # live site was a different artifact from the one these gates ran against, with
+  # no gate between them. This job runs on main only, AFTER `gates`, and uploads
+  # the committed tree the gates just verified. Pages' source is "workflow", so
+  # there is no second, ungated build path.
+  #
+  # `git archive HEAD` is the staging step deliberately: it is the repository's own
+  # list of tracked files, so the artifact cannot rot when a directory is added (an
+  # explicit copy list would silently stop shipping it), and it cannot include
+  # node_modules or .git, both of which exist in the workspace by this point.
+  deploy:
+    needs: gates
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stage exactly what is committed
+        run: |
+          mkdir -p _site
+          git archive HEAD | tar -x -C _site
+          ls -A _site
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v5
