@@ -378,6 +378,36 @@ blur patch still renders and exports; removing one `hidden` attribute in
   the tool and a programmatic `change` on the hidden file input adds no sticker
   (`toolCannotBeActivatedWhileHidden`, `customStickerCannotBeLoadedWhileHidden`).
 
+## Adoption from prior art (FaceMoji / EmojiFace) — 2026-11-28
+
+[FaceMoji](https://github.com/Steve-Mr/EmojiFace) (`Steve-Mr/EmojiFace`, **GPL-3.0**) is the same
+product in another stack: detect faces, cover them with emoji, offline, PWA. Nothing from it can be
+copied — the repo is GPL-3.0, its detector `derronqi/yolov8-face` is GPL-3.0, and YOLOv8/Ultralytics
+is AGPL-3.0 (all three surveyed in `docs/DEPS.md`), so any copy would relicense this MIT project. Two
+*ideas* are worth having (ideas are not copyrightable), and both are implemented fresh against the
+invariants here. Credit stays with the original project by name.
+
+**M17 — an EXIF-rotated photo: verified, not assumed.** `docs/VERIFICATION.md` carried "an
+EXIF-rotated JPEG" as an untested manual item. It is now a gate. `scripts/make-fixture.py` also
+writes `tests/e2e/fixture-rotated.jpg` — the unchanged pixels tagged `Orientation = 6` — and
+`tests/e2e/exif-probe.js` asserts that the browser lays the stored 1200x800 out as 800x1200, that
+`naturalWidth/Height` are the ORIENTED dimensions (every geometric read in `ui.js` uses those), that
+the CSS box keeps that aspect (invariant 6), and that the export is portrait at the oriented size.
+Measured on Chromium 157: **7/7 with no production change**, and the three orientation criteria go
+RED (4/7) when the probe is pointed at the un-rotated fixture — so this is a gate, not a claim, and
+the browser's own orientation handling is what makes the earlier assumption true.
+
+**M18 — deliver the export through the platform share sheet (Web Share).** The IDEA taken from
+FaceMoji's `exporter.ts` (its GPL code is untouched): when `navigator.canShare({ files })` reports
+that the browser can share FILES, hand the exported Blob to `navigator.share({ files })`; otherwise —
+or when the user cancels — download it, exactly as today. `shareOrDownload(blob, filename, nav,
+download)` lives in `js/export.js` and takes the platform AND the downloader as arguments, so every
+branch is unit-testable in node (which has no `navigator`); `js/ui.js`'s `doExport` reports which
+happened in `#export-status` (`Shared <name> ...` / `Saved <name> ...`). Zero dependencies, a
+platform API. Gate: `tests/e2e/share-probe.js` — four criteria over injected fakes plus one that
+drives the real export button and proves the download path is unchanged on a browser with no file
+share — and `tests/share.test.js` in the unit gate.
+
 ## Milestones
 
 | # | Deliverable | Gate | State |
@@ -397,6 +427,8 @@ blur patch still renders and exports; removing one `hidden` attribute in
 | **M14** | export formats and compression levels: a third format (WebP) plus a per-format level the encoder actually honours. PNG gets an honest sentence instead of a dead control (measured: `toBlob` ignores the quality argument for PNG entirely), and the file extension follows what the browser PRODUCED — a browser with no WebP encoder answers with PNG silently | `tests/e2e/export-format-probe.js` = 7/7, `tests/export-format.test.js` green (Safari's fallback stubbed as a `blob.type`), `polish-probe` + the journey gate still green | **done** (2026-11-15) |
 | **M15** | "Start over": the reset an INSTALLED app has no other way to perform — back to the empty stage (and to "choose a photo") with the photo, stickers, history and carried layout cleared, two presses to discard, refused mid-gesture | `tests/e2e/reset-probe.js` = 7/7 (virgin-signature diff; dropping `pendingLayout` from the reset = RED and names that field) | **done** (2026-11-15) |
 | **M16** | export SIZE and the WebP lossless tier: a long-edge size the user chooses (`Full resolution` default, `Large 2048 px`, `Web 1280 px`) plus WebP's `Lossless` tier. The two levers a measurement found actually decide a file, priced against the level dial: resolution is worth 83–95% of the bytes and the whole level range 78%; lossless WebP is 43.8% under PNG at identical pixels. The size claim is read at the ENCODER (the composited canvas), never off the status line | `tests/e2e/export-size-probe.js` = 9/9 — mutation: `undefined` instead of the chosen edge → **7/9**, exactly `sizeReachesTheEncoder` + `dimensionsAreReported` RED. `export-format-probe.js` still 7/7, `export-format.test.js` green | **done** (2026-11-15) |
+| **M17** | EXIF-rotated photos: a gate rather than a manual item — `tests/e2e/fixture-rotated.jpg` (`Orientation = 6`) + `tests/e2e/exif-probe.js`. The browser's orientation handling must reach the stage (portrait), the geometry (`naturalWidth/Height` are the oriented dimensions) and the export | `E2E_PROBE=tests/e2e/exif-probe.js npm run e2e` = **7/7**, and **4/7** when the probe is pointed at the un-rotated fixture | **done** (2026-11-28) |
+| **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27 | in progress |
 
 M11 (installable) and M12 (offline) shipped after M10; their records are in the status
 log below rather than as rows here.
@@ -409,6 +441,23 @@ It is a real browser, a real file upload and real pixel assertions — see
 
 ## Status log
 
+- **2026-11-28** — adoption from prior art (M17, M18). Surveyed
+  [`Steve-Mr/EmojiFace`](https://github.com/Steve-Mr/EmojiFace) ("FaceMoji", GPL-3.0, 865 stars, a
+  Kotlin Android app plus a React/Vite/`onnxruntime-web` web build): the same product in another
+  stack, and **no reusable code** — the repo is GPL-3.0, its detector `derronqi/yolov8-face` is
+  GPL-3.0 and Ultralytics YOLOv8 is AGPL-3.0 (all recorded in `docs/DEPS.md`), so a copy would
+  relicense this MIT project. Two IDEAS were taken, implemented fresh against the invariants, and
+  credited. **M17** — the EXIF-rotated photo, until now an untested manual item, is a gate:
+  `scripts/make-fixture.py` also writes `tests/e2e/fixture-rotated.jpg` (the same pixels tagged
+  `Orientation = 6`) and `tests/e2e/exif-probe.js` asserts the browser's own orientation handling
+  reaches the stage (a stored 1200x800 arrives as 800x1200), the geometry (`naturalWidth/Height` are
+  the ORIENTED dimensions, which is what every read in `ui.js` uses), the CSS box aspect, and a
+  portrait export. Measured **7/7 with no production change**, and falsified by pointing the probe
+  at the un-rotated fixture → **4/7**, the three orientation criteria RED. **M18** (in progress) —
+  adopt Web Share as a delivery route for the export: `shareOrDownload(blob, filename, nav, download)`
+  in `js/export.js` with BOTH the platform and the downloader injectable, so node can unit-test every
+  branch while the browser keeps its real navigator; `js/ui.js`'s `doExport` reports which happened in
+  `#export-status`.
 - **2026-11-15** — the AUDIT + de-slop pass over the day's work (M16, the harness fix, the docs).
   Five findings, four fixed, one recorded. (1) **The export status reported the SETTING as the
   result** — `sizeNote = edge ? ', 1280 px' : ''` named the chosen long edge, so `Web 1280 px` on a
