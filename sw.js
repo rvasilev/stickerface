@@ -11,7 +11,7 @@ const CACHE_PREFIX = 'sf-';   // every cache this app owns starts with this
 // forgets to re-stamp — is a release that reaches nobody: no updatefound, no prompt, no error.
 // Re-stamp with `npm run release`; `tests/sw.test.js` recomputes it and fails if it is stale.
 // activation deletes the older sf- caches this name replaces.
-const CACHE = 'sf-c53434ce0e59';
+const CACHE = 'sf-737ddabd58d3';
 
 const PRECACHE = [
   // Every file the app serves, so one list answers "what works offline".
@@ -23,6 +23,7 @@ const PRECACHE = [
   './js/ui.js',
   './js/pwa.js',
   './js/emoji.js',
+  './js/samples.js',
   './js/store.js',
   './js/render.js',
   './js/export.js',
@@ -33,6 +34,11 @@ const PRECACHE = [
   './icons/icon-512.png',
   './icons/maskable-512.png',
   './icons/apple-touch-icon.png',
+
+  // The bundled sample photos (M19). Precached so the empty stage's samples work
+  // offline on a cold install; addAll is all-or-nothing, so a missing file fails
+  // the whole install rather than shipping a strip that 404s.
+  './assets/samples/dog-portrait.webp', './assets/samples/marble-bust.webp',
   // Every emoji the picker can fetch. A missing entry is a face that cannot be hidden offline,
   // and `addAll` fails the whole install if one of them does not exist.
   './assets/emoji/1f3ad.svg', './assets/emoji/1f416.svg', './assets/emoji/1f428.svg', './assets/emoji/1f42d.svg', './assets/emoji/1f42e.svg', './assets/emoji/1f42f.svg', './assets/emoji/1f430.svg', './assets/emoji/1f431.svg',

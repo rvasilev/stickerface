@@ -604,7 +604,7 @@ Ideas worth having (ideas only; credit `emojiface.us` if any lands):
 | **M16** | export SIZE and the WebP lossless tier: a long-edge size the user chooses (`Full resolution` default, `Large 2048 px`, `Web 1280 px`) plus WebP's `Lossless` tier. The two levers a measurement found actually decide a file, priced against the level dial: resolution is worth 83–95% of the bytes and the whole level range 78%; lossless WebP is 43.8% under PNG at identical pixels. The size claim is read at the ENCODER (the composited canvas), never off the status line | `tests/e2e/export-size-probe.js` = 9/9 — mutation: `undefined` instead of the chosen edge → **7/9**, exactly `sizeReachesTheEncoder` + `dimensionsAreReported` RED. `export-format-probe.js` still 7/7, `export-format.test.js` green | **done** (2026-11-15) |
 | **M17** | EXIF-rotated photos: a gate rather than a manual item — `tests/e2e/fixture-rotated.jpg` (`Orientation = 6`) + `tests/e2e/exif-probe.js`. The browser's orientation handling must reach the stage (portrait), the geometry (`naturalWidth/Height` are the oriented dimensions) and the export | `E2E_PROBE=tests/e2e/exif-probe.js npm run e2e` = **7/7**, and **4/7** when the probe is pointed at the un-rotated fixture | **done** (2026-11-28) |
 | **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27, `exif-probe` 7/7 | **done** (2026-11-28) |
-| **M19** | Sample photos in the empty stage ("no image? try one of these"): two or three committed sample photos so a first-time visitor can try the tool with no photo of their own — bundled assets, nothing fetched | a probe: a sample loads, takes a sticker and exports; the samples are precached for offline | not started |
+| **M19** | Sample photos in the empty stage ("no image? try one of these"): two committed CC0 sample photos so a first-time visitor can try the tool with no photo of their own, bundled so nothing is fetched. Each carries a normalized face hint, so tapping one DEMONSTRATES the product (one sticker lands on the face) with no detector involved; the hint is what M20 later deletes | `tests/e2e/sample-probe.js` = **9/9** (mutation, hint `cx 0.48` → `0.10`: **7/9**, exactly the two geometry criteria RED), journey 27/27, reset-probe 7/7, polish 11/11 desktop and 6/6 phone, hint-legibility 5/5, coach 9/9, install 6/6, `e2e:mobile` 12/12, `npm test` 188/188; both samples precached (cache audit 97/97) | **done** (2026-11-29) |
 | **M20** | v2 detection: an opt-in **Detect faces** action places one ordinary sticker per detected face, sized and rolled from the 6 BlazeFace keypoints; `@mediapipe/tasks-vision@1.2.3` plus the 1.03 MB `full_range` model vendored and lazy (~15.5 MB of runtime and model, chosen by measurement), so a user who never presses it gains zero bytes | `tests/e2e/detect-probe.js` (stubbed detector) green, `tests/e2e/detect-offline-probe.js` green, `tests/face.test.js` green, the journey and every existing gate still green, and one mutation per criterion turning it RED; `tests/e2e/detect-live-probe.js` opt-in and red in CI by design | not started |
 
 M11 (installable) and M12 (offline) shipped after M10; their records are in the status
@@ -617,6 +617,25 @@ It is a real browser, a real file upload and real pixel assertions; see
 `docs/VERIFICATION.md`. Adding Playwright later is fine; do not delete the probe.
 
 ## Status log
+
+- **2026-11-29**: M19 shipped (sample photos in the empty stage). Two **CC0** photos are bundled and
+  precached, and each carries a normalized face hint so tapping a sample drops one sticker on the face:
+  the strip DEMONSTRATES the product with no detector involved, and the hint is exactly what M20
+  deletes rather than maintains in parallel. Three findings, all measured rather than assumed.
+  (1) **The licence filter is easy; content is not.** Of roughly seventy licence-clean Commons
+  candidates, two survived: one otherwise-perfect CC0 photo turned out to be a top-down shot of a
+  group's shoelaces, with no faces in frame, which the probe's own criteria would have passed.
+  (2) **CC0 waives copyright, not personality rights**, so no identifiable private individual ships;
+  the pair is a dog and a Getty marble bust. (3) The pair is complementary in a way worth keeping: the
+  v2 detector FINDS the bust (0.81) and finds NOTHING on the dog, because BlazeFace detects human
+  faces, so the dog demonstrates the animal stickers while the bust previews M20. A tooling defect
+  surfaced as well: the PRECACHE parser took every quoted span including comments, so an apostrophe in
+  a comment invented a phantom entry and the release step reported it as a missing file. Three copies
+  carried the defect (`scripts/sw-cache-name.mjs`, `tests/sw.test.js`, `tests/e2e/offline-probe.js`);
+  all three now strip comments, `sw.test.js` imports the single implementation instead of restating it,
+  and a regression test pins the behaviour. The probe's first draft was also circular, measuring the
+  sticker against the same hint the app used, so a moved hint moved both; the mutation proved it
+  (7/9 with the expectation pinned in the probe instead).
 
 - **2026-11-29**: the model choice is measured, and two published sizes were wrong. A scratch rig (the
   three variants, a controlled size ladder, a four-face public-domain group portrait, 3x3 tiles, CPU

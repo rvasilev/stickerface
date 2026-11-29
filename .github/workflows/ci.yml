@@ -70,6 +70,11 @@ jobs:
           E2E_PROBE: tests/e2e/delete-probe.js
         run: bash scripts/e2e.sh
 
+      - name: Gate — sample photos in the empty stage (M19)
+        env:
+          E2E_PROBE: tests/e2e/sample-probe.js
+        run: bash scripts/e2e.sh
+
       - name: Gate — selection handles are small with a finger-sized hit area
         env:
           E2E_MOBILE: "1"
