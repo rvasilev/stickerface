@@ -618,16 +618,16 @@ It is a real browser, a real file upload and real pixel assertions; see
 
 ## Status log
 
-- **2026-11-29**: M19 shipped (sample photos in the empty stage). Two **CC0** photos are bundled and
+- **2026-11-29**: M19 shipped (sample photos in the empty stage). Two CC0 photos are bundled and
   precached, and each carries a normalized face hint so tapping a sample drops one sticker on the face:
-  the strip DEMONSTRATES the product with no detector involved, and the hint is exactly what M20
-  deletes rather than maintains in parallel. Three findings, all measured rather than assumed.
-  (1) **The licence filter is easy; content is not.** Of roughly seventy licence-clean Commons
+  the strip demonstrates the product with no detector involved, and the hint is exactly what M20
+  deletes rather than maintaining in parallel. Three findings, all measured rather than assumed.
+  (1) The licence filter is easy; content is not. Of roughly seventy licence-clean Commons
   candidates, two survived: one otherwise-perfect CC0 photo turned out to be a top-down shot of a
   group's shoelaces, with no faces in frame, which the probe's own criteria would have passed.
-  (2) **CC0 waives copyright, not personality rights**, so no identifiable private individual ships;
+  (2) CC0 waives copyright, not personality rights, so no identifiable private individual ships;
   the pair is a dog and a Getty marble bust. (3) The pair is complementary in a way worth keeping: the
-  v2 detector FINDS the bust (0.81) and finds NOTHING on the dog, because BlazeFace detects human
+  v2 detector finds the bust (0.81) and finds nothing on the dog, because BlazeFace detects human
   faces, so the dog demonstrates the animal stickers while the bust previews M20. A tooling defect
   surfaced as well: the PRECACHE parser took every quoted span including comments, so an apostrophe in
   a comment invented a phantom entry and the release step reported it as a missing file. Three copies
