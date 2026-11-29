@@ -352,13 +352,14 @@ on it. Nothing is automatic, nothing is fetched before that press, and expressio
 part of it: v3 stays parked, for the reason recorded there (16x the bytes for a label layer that is a soft
 signal at best).
 
-**The mechanism, decided.** MediaPipe Tasks Vision `FaceDetector` with the short-range BlazeFace model,
-Apache-2.0 on both the runtime and the weights. Three calls, no build step:
+**The mechanism, decided.** MediaPipe Tasks Vision `FaceDetector` with the full-range BlazeFace model,
+Apache-2.0 on both the runtime and the weights, chosen by measurement rather than by its name (see
+below). Three calls, no build step:
 
 ```js
 const vision = await FilesetResolver.forVisionTasks('/assets/models/mediapipe/wasm');
 const detector = await FaceDetector.createFromOptions(vision, {
-  baseOptions: { modelAssetPath: '/assets/models/blaze_face_short_range.tflite', delegate: 'CPU' },
+  baseOptions: { modelAssetPath: '/assets/models/blaze_face_full_range.tflite', delegate: 'CPU' },
   runningMode: 'IMAGE',
   minDetectionConfidence: 0.5,
 });
@@ -370,17 +371,41 @@ Why this and not the alternatives is recorded in `docs/DEPS.md`: the native Shap
 hand-writing the anchor decode and NMS, and face-api.js and `vladmandic/human` are already rejected there
 on maintenance and size.
 
-**Vendored, pinned, never a CDN.** `@mediapipe/tasks-vision@1.2.3` contributes two things:
-`vision_bundle.mjs` (~130 KB) and the wasm pair (~3 MB measured). With the model at 0.22 MB the feature is
-~3.35 MB, and the wasm is the bulk of it, which is why the wasm must stay out of the initial payload. The
-0.22 MB model is small enough to precache, so a second visit detects faces offline. Paths:
-`assets/models/mediapipe/wasm/` and `assets/models/blaze_face_short_range.tflite`.
+**Vendored, pinned, never a CDN.** `@mediapipe/tasks-vision@1.2.3` contributes `vision_bundle.mjs`
+(0.15 MB) plus the one wasm build it actually loads, `wasm/vision_wasm_internal.js` and `.wasm`
+(0.32 MB and **13.99 MB** measured). The package also ships a second wasm build
+(`vision_wasm_module_internal.*`) that the ES bundle never fetches, so the vendored subset is **~14.5 MB
+on disk**, of which about 4.0 MB crosses the wire (the wasm gzips to 3.96 MB). With the 1.03 MB model
+the feature is ~15.5 MB, none of it downloaded until the button is pressed, and the model is small
+enough to precache so a second visit detects faces offline. Paths: `assets/models/mediapipe/wasm/` and
+`assets/models/blaze_face_full_range.tflite`.
 
-**Which model size ships is a measurement, not a taste call.** `short_range` (0.22 MB) is the default,
-since it is tuned for faces that fill a decent share of the frame and a photo the user chose to open
-usually is that. `full_range` (1.03 MB) exists for faces taken from further away, so a committed fixture
-with one small distant face decides between them: the smallest model that holds recall wins, and the loser
-is recorded as a rejected measurement rather than dropped from the record.
+**Which size ships is measured, not argued.** The three variants were swept in scratch, CPU delegate,
+confidence pinned at 0.5, against a controlled ladder (one fixed-size face in canvases that grow) and a
+four-face group portrait. The false positives were counted by looking at the crops, never by trusting a
+number:
+
+| approach | short-range 0.22 MB | full-range sparse 0.65 MB | full-range 1.03 MB |
+|---|---|---|---|
+| whole image, 1920x2400 | 0 faces | 4 faces, **1 false positive** | **4 faces, clean** |
+| same, downscaled to 640 | 0 faces, 1 false positive | 4 faces, **1 false positive** | **4 faces, clean** |
+| 3x3 tiles, 15% overlap | 4 faces, 1 false positive | 4 faces, clean | 4 faces, 1 false positive |
+
+The ladder puts the size boundary in the same place for both full-range variants: a face is found down
+to **10.4% of the frame width** and missed at 5.2%. Short-range holds only to 20.8%, which is a face
+filling a fifth of the frame, and it found nothing at all on the group photo.
+
+**`full_range` (1.03 MB) ships.** The app detects on the whole photo, and on that path it is the only
+variant with no false positive at full recall, for 0.38 MB over the sparse model. A false positive here
+is a sticker on somebody's chest, so it is a visible defect rather than a statistic. This disagrees with
+the earlier external benchmark, which picked the sparse model; that rig chose on its TILED row, where
+sparse was clean, and tiling is not something this app does. Both readings are recorded, and the
+shipped path decides.
+
+Two limits travel with the numbers: nothing tested finds a face below about 10% of the frame width
+(tiling recovers it, and tiling is not in this milestone), and the sweep used one posed studio portrait
+with four large faces, one confidence value, and a CPU delegate on a software-WebGL renderer, so no GPU
+figure is claimed.
 
 **The placement maths is pure, and lives in `geometry.js`.** The detector returns a bounding box plus 6
 keypoints (two eyes, nose tip, mouth centre, two ears), all normalized. Sticker geometry comes from the
@@ -580,7 +605,7 @@ Ideas worth having (ideas only; credit `emojiface.us` if any lands):
 | **M17** | EXIF-rotated photos: a gate rather than a manual item — `tests/e2e/fixture-rotated.jpg` (`Orientation = 6`) + `tests/e2e/exif-probe.js`. The browser's orientation handling must reach the stage (portrait), the geometry (`naturalWidth/Height` are the oriented dimensions) and the export | `E2E_PROBE=tests/e2e/exif-probe.js npm run e2e` = **7/7**, and **4/7** when the probe is pointed at the un-rotated fixture | **done** (2026-11-28) |
 | **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27, `exif-probe` 7/7 | **done** (2026-11-28) |
 | **M19** | Sample photos in the empty stage ("no image? try one of these"): two or three committed sample photos so a first-time visitor can try the tool with no photo of their own — bundled assets, nothing fetched | a probe: a sample loads, takes a sticker and exports; the samples are precached for offline | not started |
-| **M20** | v2 detection: an opt-in **Detect faces** action places one ordinary sticker per detected face, sized and rolled from the 6 BlazeFace keypoints; `@mediapipe/tasks-vision@1.2.3` plus the 0.22 MB model vendored and lazy, so a user who never presses it gains zero bytes | `tests/e2e/detect-probe.js` (stubbed detector) green, `tests/e2e/detect-offline-probe.js` green, `tests/face.test.js` green, the journey and every existing gate still green, and one mutation per criterion turning it RED; `tests/e2e/detect-live-probe.js` opt-in and red in CI by design | not started |
+| **M20** | v2 detection: an opt-in **Detect faces** action places one ordinary sticker per detected face, sized and rolled from the 6 BlazeFace keypoints; `@mediapipe/tasks-vision@1.2.3` plus the 1.03 MB `full_range` model vendored and lazy (~15.5 MB of runtime and model, chosen by measurement), so a user who never presses it gains zero bytes | `tests/e2e/detect-probe.js` (stubbed detector) green, `tests/e2e/detect-offline-probe.js` green, `tests/face.test.js` green, the journey and every existing gate still green, and one mutation per criterion turning it RED; `tests/e2e/detect-live-probe.js` opt-in and red in CI by design | not started |
 
 M11 (installable) and M12 (offline) shipped after M10; their records are in the status
 log below rather than as rows here.
@@ -593,6 +618,20 @@ It is a real browser, a real file upload and real pixel assertions; see
 
 ## Status log
 
+- **2026-11-29**: the model choice is measured, and two published sizes were wrong. A scratch rig (the
+  three variants, a controlled size ladder, a four-face public-domain group portrait, 3x3 tiles, CPU
+  delegate, confidence pinned at 0.5) puts the size boundary at 10.4% of the frame width and retires
+  short-range: 0 faces on the group photo, and it holds only above 20.8%, which is a face filling a fifth
+  of the frame. `full_range` ships, because on the whole-image path the app uses it is the only variant
+  with no false positive at full recall. Two figures in these docs were wrong and are corrected here: the
+  runtime wasm is 13.99 MB on disk (~4.0 MB gzipped), not the "~3 MB" claimed earlier, and the sparse
+  model does not live in its own directory (a `blaze_face_full_range_sparse/` path 404s; the file sits
+  under `blaze_face_full_range/`). Every published number was re-derived by a second script with its own
+  counting and dedupe, and that verifier earned its keep: it caught one transcription error (a score
+  recorded as 0.56 against the raw 0.50) introduced by reading a value off a crop image instead of the
+  results file. The rig, the fixtures and the raw results are preserved outside the repo, because the
+  inputs are measurement-only (public-domain photographs are fine to measure locally, and the model
+  weights are deliberately not committed before adoption).
 - **2026-11-29**: v2 planned as **M20**, FaceDetector only, expressions left parked. The mechanism was
   already decided in this file; what the milestone adds is the part that was hand-waving: the vendored file
   list and the pinned version (`@mediapipe/tasks-vision@1.2.3`: `vision_bundle.mjs` ~130 KB plus a wasm pair
