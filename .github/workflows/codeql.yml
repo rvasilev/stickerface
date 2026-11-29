@@ -1,6 +1,6 @@
 name: CodeQL
 
-# Static analysis (SAST). There is no build step, so `build-mode: none` — the source
+# Static analysis (SAST). There is no build step, so `build-mode: none`; the source
 # is the artifact. Weekly rather than per-push for the scheduled scan: the repo's
 # attack surface only changes when the code does, and PR/push runs already cover that.
 on:

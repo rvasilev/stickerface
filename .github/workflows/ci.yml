@@ -7,7 +7,7 @@ name: CI
 # Scope note: only gates that are GREEN at this commit run here. The
 # sticker-transform (M6) probe is knowingly red while that feature is being
 # implemented; a CI that fails for known reasons trains people to ignore it. Add
-# each one here in the same commit that makes it green — zoom (M7), the
+# each one here in the same commit that makes it green: zoom (M7), the
 # selected-sticker pad (M8), the rotate grab and the layers selector have all
 # landed that way.
 #
@@ -113,7 +113,7 @@ jobs:
 
       # NOT run in desktop mode. This probe's `dragWorksWithTouch` needs real
       # touch input, so a desktop run skips that phase and reports 7/8 with the
-      # criterion false by design (its declared-false-up-front rule) — the step
+      # criterion false by design (its declared-false-up-front rule); the step
       # exits 1 and the job goes red for a reason nobody can act on, which is
       # exactly how a CI stops being read. The touch run below measures all eight
       # criteria, including every desktop one, so it is the gate.
@@ -132,7 +132,7 @@ jobs:
 
       # Same probe in touch emulation: the phone criteria are a different set (a desktop
       # claim like "the panel fits without scrolling" is false where the panel is meant
-      # to scroll), and touch emulation is what makes `(pointer: coarse)` true — so this
+      # to scroll), and touch emulation is what makes `(pointer: coarse)` true, so this
       # is the only run that can catch a hint telling a phone to "Click".
       - name: Gate — UI/UX polish, phone (stage share, touch targets, no sideways scroll, hint copy)
         env:
@@ -152,7 +152,7 @@ jobs:
 
       # Installs via the manifest + committed icons (no service worker needed for that:
       # Chrome dropped the fetch-handler requirement in 108/112). The gate's seventh
-      # criterion asks the BROWSER, over CDP, whether it would install the app — the rest
+      # criterion asks the BROWSER, over CDP, whether it would install the app; the rest
       # are the page-side facts that make it so.
       - name: Gate — the app is installable (manifest, icons, browser check)
         env:
@@ -161,13 +161,13 @@ jobs:
         run: bash scripts/e2e.sh
 
       # Offline is the app's core promise, and this is the only gate that can see it. It
-      # reloads with the network emulated off, then evaluates a SECOND probe from memory —
+      # reloads with the network emulated off, then evaluates a SECOND probe from memory;
       # a cache-busted fetch of that probe cannot work offline by design. Before that it
       # clears every cache and unregisters every worker, then seeds a stale 'sf-v0' and a
       # neighbour's 'other-repo-v1' ahead of the reload that installs the worker: activate()
       # runs once, so that ordering is the only way the cleanup rule is observable at all.
       # Without the clear, the persistent browser profile lets the previous run's cache mask
-      # a change to what gets precached — verified by mutation, see docs/VERIFICATION.md.
+      # a change to what gets precached; verified by mutation, see docs/VERIFICATION.md.
       - name: Gate — offline boots, places and exports from cache, touches no other origin
         env:
           E2E_INSTALLABILITY: "1"
@@ -175,11 +175,11 @@ jobs:
           E2E_PROBE_OFFLINE: tests/e2e/offline-probe.js
         run: bash scripts/e2e.sh
 
-      # The update TRANSITION — the one gate that crosses a navigation the app itself makes.
+      # The update TRANSITION: the one gate that crosses a navigation the app itself makes.
       # Registering the same script under a never-used URL makes a worker that WAITS behind the
       # controlling one, which is the state no other probe can produce (a one-origin-state
       # harness has no second worker). The click is a real CDP mouse click on the bar's button,
-      # and the reader runs in the document AFTER the app's own reload — a probe cannot intercept
+      # and the reader runs in the document AFTER the app's own reload; a probe cannot intercept
       # that reload (`location.reload` is an unforgeable own property), so what the reader needs
       # is stashed in sessionStorage on the way through. Desktop mode on purpose, because the
       # criterion tells the app's reload apart from the harness's own load by navigation type,
@@ -192,7 +192,7 @@ jobs:
       # The bytes, not the label: this gate wraps URL.createObjectURL to capture the Blob the app
       # actually hands the browser, so "a lower level makes a smaller file" is measured rather
       # than asserted from the status text. The Safari half of the same decision cannot run here
-      # (this browser HAS a WebP encoder) — it is a pure function with the produced type injected,
+      # (this browser HAS a WebP encoder); it is a pure function with the produced type injected,
       # covered by tests/export-format.test.js.
       - name: Gate — export formats and the compression levels
         env:
@@ -211,7 +211,7 @@ jobs:
 
       # A reset's failure mode is the field it FORGETS, and the dangerous one is invisible: a
       # stale pendingLayout is applied to the next photo. So this gate captures the app's virgin
-      # signature before any photo, mutates hard, resets, and diffs by name — a forgotten field
+      # signature before any photo, mutates hard, resets, and diffs by name; a forgotten field
       # fails and says which.
       - name: Gate — "Start over" returns the app to its virgin state
         env:
@@ -231,7 +231,7 @@ jobs:
       # listener keeps the transform alive. sticker-transform-probe aims at the frame
       # INTERIOR (where `.select-box` is pointer-events:none, so the touches reach the
       # canvas), so it does not cover this path. Delete that one line in the window
-      # listener and this gate is the only one that goes red — the sticker freezes
+      # listener and this gate is the only one that goes red; the sticker freezes
       # silently, with no console error.
       - name: Gate — a pinch that lands ON the handles still scales (the window pump)
         env:
@@ -241,8 +241,8 @@ jobs:
 
       # The chrome hides itself once a sticker is pinched below 36 CSS px, and a touch
       # pointer is implicitly captured by the very handle elements `_syncChrome` hides.
-      # This is the ONLY probe that pinches INWARD — every other one grows the sticker,
-      # so none of them reaches the threshold at all — and it reads BETWEEN moves, which
+      # This is the ONLY probe that pinches INWARD (every other one grows the sticker,
+      # so none of them reaches the threshold at all) and it reads BETWEEN moves, which
       # the steps phase allows and a mouse drag cannot.
       - name: Gate — a pinch across the chrome threshold keeps its handles up
         env:
@@ -252,7 +252,7 @@ jobs:
 
       # Desktop mode on purpose: every criterion here is measurable with mouse
       # input (the handle drag uses the harness's real mouse drag), so this step
-      # has no by-design red — unlike layers-probe, which needs touch.
+      # has no by-design red, unlike layers-probe, which needs touch.
       - name: Gate — the selected sticker's chrome (two handles + a move mark, no mode)
         env:
           E2E_PROBE: tests/e2e/three-handle-probe.js
@@ -286,12 +286,12 @@ jobs:
   # The build/deploy split is NOT cosmetic. deploy-pages looks the artifact up
   # through the Actions results service, which lags finalize by 0.3–5.8s and keeps
   # returning "Found 0 artifact(s)" for an artifact that plainly exists
-  # (actions/deploy-pages#451, live 2026-11-25 — the failing case was a lookup a few
+  # (actions/deploy-pages#451, live 2026-11-25: the failing case was a lookup a few
   # hundred ms after upload, which is exactly a same-job upload+deploy). A separate
   # job puts seconds between them, as GitHub's other Pages starters already do, and
   # the deploy job then retries in place. Re-running the whole job instead would
   # upload a SECOND `github-pages` artifact and fail with "Multiple artifacts ...
-  # Artifact count is 2" — to re-deploy, dispatch a fresh run:
+  # Artifact count is 2"; to re-deploy, dispatch a fresh run:
   # `gh workflow run ci.yml --ref main`.
   build-pages:
     needs: gates
