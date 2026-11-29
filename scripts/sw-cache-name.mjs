@@ -23,7 +23,12 @@ import { join } from 'node:path';
 export function parsePrecacheList(swText) {
   const arrayLiteral = /const PRECACHE = \[([\s\S]*?)\];/.exec(swText);
   if (!arrayLiteral) throw new Error('PRECACHE array not found in sw.js');
-  return [...arrayLiteral[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  // Line comments are stripped FIRST: without this, an apostrophe in a comment
+  // ("the empty stage's samples") pairs with the next quote and becomes a phantom
+  // entry, which the release step then reports as a missing file. Every entry here
+  // is a relative './…' path, so no real entry contains '//' to be eaten by this.
+  const body = arrayLiteral[1].replace(/\/\/[^\n]*/g, '');
+  return [...body.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
 /**

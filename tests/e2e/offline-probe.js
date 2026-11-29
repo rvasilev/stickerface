@@ -102,10 +102,13 @@
       // this purpose. A worker and the page share NO globals, so it cannot hand the list
       // over; sw.js is the single source of truth and tests/sw.test.js asserts that list
       // against the filesystem. Parse the PRECACHE array itself — the fetch handler also
-      // mentions './index.html', and a loose whole-file match counts it twice.
+      // mentions './index.html', and a loose whole-file match counts it twice. Strip line
+      // comments FIRST, as scripts/sw-cache-name.mjs does: an apostrophe inside one pairs
+      // with the next quote and invents an entry, which made this criterion RED on a cache
+      // that was in fact complete.
       const swText = await (await fetch('./sw.js')).text();
-      const expected = [...swText.match(/const PRECACHE = \[([\s\S]*?)\];/)[1]
-        .matchAll(/'([^']+)'/g)].map((m) => m[1]);
+      const body = swText.match(/const PRECACHE = \[([\s\S]*?)\];/)[1].replace(/\/\/[^\n]*/g, '');
+      const expected = [...body.matchAll(/'([^']+)'/g)].map((m) => m[1]);
       const cache = await caches.open(mine[0]);
       const have = new Set((await cache.keys()).map((rq) => new URL(rq.url).pathname));
       const missing = expected.filter((u) => !have.has(new URL(u, location.href).pathname));

@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { computeCacheName } from '../scripts/sw-cache-name.mjs';
+import { computeCacheName, parsePrecacheList } from '../scripts/sw-cache-name.mjs';
 
 const sw = readFileSync('sw.js', 'utf8');
-// Parse the PRECACHE array itself, not every quoted './…' in the file: the fetch handler also
-// mentions './index.html', and a loose whole-file match both double-counted it and — because
-// it required a character after './' — missed the root entry, which made the completeness
-// check fail on a list that was actually complete.
-const list = [...sw.match(/const PRECACHE = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+// Parsed by the SAME function the release step uses. A local copy of this regex was the
+// drift `scripts/sw-cache-name.mjs` warns about, and it carried the same defect: an
+// apostrophe inside a comment pairs with the next quote and invents an entry.
+const list = parsePrecacheList(sw);
 
 describe('service worker precache list', () => {
   it('covers the shell, every module, and every emoji on disk', () => {
@@ -21,6 +20,20 @@ describe('service worker precache list', () => {
     // This is the "77 emoji, cached 76" guard. The picker fetches emoji on demand, so a
     // missing one is a face that cannot be hidden offline — and nothing else would notice.
     expect(missing).toEqual([]);
+  });
+
+  it('ignores comments, so an apostrophe in one cannot invent an entry', () => {
+    // Regression, found by adding the sample photos: the parse took every quoted span in
+    // the array literal, so a comment reading "the empty stage's samples ..." paired that
+    // apostrophe with the next quote and produced the phantom entry `s samples work ...`,
+    // which the release step then reported as a file that does not exist.
+    const source = [
+      'const PRECACHE = [',
+      "  // the empty stage's samples work offline on a cold install",
+      "  './js/a.js', './js/b.js',",
+      '];',
+    ].join('\n');
+    expect(parsePrecacheList(source)).toEqual(['./js/a.js', './js/b.js']);
   });
 
   it('uses relative paths only, so the subpath deploy still caches', () => {

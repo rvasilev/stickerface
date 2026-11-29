@@ -3,6 +3,7 @@
 // chrome (8 resize handles + rotate handle) drawn as DOM over the canvas.
 
 import { Store } from './store.js';
+import { SAMPLES } from './samples.js';
 import {
   requestDraw,
   decodeEmojiBitmaps,
@@ -126,6 +127,7 @@ class CanvasApp {
     this._lastTap = null;
     this._bindEls();
     this._buildPicker();
+    this._buildSamples();
     this._bindPointer();
     this._bindWheel();
     this._bindKeys();
@@ -171,6 +173,7 @@ class CanvasApp {
       coachDismiss: $('#coach-dismiss'),
       hint: $('#stage-hint'),
       fileInput: $('#file-input'),
+      samplesList: $('#samples-list'),
       customInput: $('#custom-input'),
       customLabel: $('#custom-label'),
       picker: $('#emoji-picker'),
@@ -210,6 +213,36 @@ class CanvasApp {
       blur: $('#tool-blur'),
       mosaic: $('#tool-mosaic'),
     };
+  }
+
+  /**
+   * Build the empty stage's sample strip from SAMPLES: one button per sample, so the
+   * strip cannot drift from the hints the probe checks. Idempotent, like _buildPicker.
+   */
+  _buildSamples() {
+    const list = this.els.samplesList;
+    if (!list) return;
+    if (list.dataset.built === '1' && list.children.length === SAMPLES.length) return;
+    list.replaceChildren();
+    for (const sample of SAMPLES) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sample';
+      btn.dataset.sample = sample.id;
+      btn.title = `Use a sample photo: ${sample.label}`;
+      const thumb = document.createElement('img');
+      thumb.src = sample.path;
+      thumb.alt = '';
+      thumb.decoding = 'async';
+      const label = document.createElement('span');
+      label.textContent = sample.label;
+      btn.append(thumb, label);
+      btn.addEventListener('click', () => this.loadSample(sample));
+      li.append(btn);
+      list.append(li);
+    }
+    list.dataset.built = '1';
   }
 
   _buildPicker() {
@@ -280,36 +313,78 @@ class CanvasApp {
   /* ---------- image loading ---------- */
 
   loadImageFile(file) {
-    if (!file || !String(file.type ?? '').startsWith('image/')) return;
+    if (!file || !String(file.type ?? '').startsWith('image/')) return Promise.resolve(false);
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => {
-      img.name = file.name || 'photo';
-      const pending = this.pendingLayout;
-      const prevAspect = prevAspectOf(pending, this.image);
-      this.pendingLayout = null;
-      this.image = img;
-      this.store.setImage(img, { resetStickers: true });
-      if (pending) {
-        // The carried layout is the only undo entry on this photo: history
-        // was cleared by the boundary above, so one undo empties the canvas.
-        this.store.setStickers(pending);
-        if (prevAspect > 0) {
-          const nextAspect = img.naturalWidth / img.naturalHeight;
-          const drift = Math.abs(nextAspect / prevAspect - 1);
-          if (drift > 0.05) {
-            this.setExportStatus(
-              `Note: aspect ratio differs by ${Math.round(drift * 100)}% from the previous photo — stickers kept their normalized positions but may not cover faces exactly.`,
-            );
+    // A Promise, so a caller that must act only once the photo is really on the
+    // stage (the sample photos) can await it. Existing callers ignore the value.
+    return new Promise((resolve) => {
+      img.onload = () => {
+        img.name = file.name || 'photo';
+        const pending = this.pendingLayout;
+        const prevAspect = prevAspectOf(pending, this.image);
+        this.pendingLayout = null;
+        this.image = img;
+        this.store.setImage(img, { resetStickers: true });
+        if (pending) {
+          // The carried layout is the only undo entry on this photo: history
+          // was cleared by the boundary above, so one undo empties the canvas.
+          this.store.setStickers(pending);
+          if (prevAspect > 0) {
+            const nextAspect = img.naturalWidth / img.naturalHeight;
+            const drift = Math.abs(nextAspect / prevAspect - 1);
+            if (drift > 0.05) {
+              this.setExportStatus(
+                `Note: aspect ratio differs by ${Math.round(drift * 100)}% from the previous photo — stickers kept their normalized positions but may not cover faces exactly.`,
+              );
+            }
           }
         }
-      }
-      this.fitCanvas();
-      this._maybeShowCoach();
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => URL.revokeObjectURL(url);
-    img.src = url;
+        this.fitCanvas();
+        this._maybeShowCoach();
+        URL.revokeObjectURL(url);
+        resolve(true);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(false); };
+      img.src = url;
+    });
+  }
+
+  /**
+   * Load one bundled sample, then DEMONSTRATE the product on it: the photo takes the
+   * same path a chosen file takes, and one sticker lands on the face the sample
+   * declares. No detector is involved; the hint stands in for one, which is why
+   * tapping a sample shows what the tool is FOR instead of a bare photo. When M20
+   * makes detection real, the hint is deleted and this becomes a plain load.
+   */
+  async loadSample(sample) {
+    try {
+      const res = await fetch(sample.path);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const name = sample.path.split('/').pop() || 'sample';
+      const loaded = await this.loadImageFile(
+        new File([blob], name, { type: blob.type || 'image/webp' }),
+      );
+      if (loaded && sample.face) this._placeFaceHint(sample.face);
+    } catch (err) {
+      this.setExportStatus(`Could not load that sample photo (${err.message}).`);
+    }
+  }
+
+  /** One ordinary emoji sticker, covering a face box given in normalized units. */
+  _placeFaceHint(hint) {
+    const w = hint.w;
+    this.store.add({
+      kind: 'emoji',
+      src: this.lastPickedSrc,
+      cx: hint.cx,
+      cy: hint.cy,
+      w,
+      // Square in pixels, the same rule a manual drop follows.
+      h: (w * this.image.naturalWidth) / this.image.naturalHeight,
+      rot: 0,
+    });
   }
 
   /**

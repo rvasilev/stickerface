@@ -96,6 +96,10 @@
         <p>Drop a photo here, or</p>
         <label class="file-btn" for="file-input">choose a photo<input type="file" id="file-input" accept="image/*"></label>
         <p class="note">Images only — video is out of scope. Nothing is uploaded.</p>
+        <div class="samples" id="stage-samples">
+          <p class="samples-label" id="samples-label">No photo handy? Try a sample:</p>
+          <ul class="samples-list" id="samples-list" aria-labelledby="samples-label"></ul>
+        </div>
       </div>
       <div class="canvas-wrap" id="canvas-wrap" hidden>
         <canvas id="stage-canvas" aria-label="Photo with stickers. Click to drop a sticker; drag stickers to move them."></canvas>
