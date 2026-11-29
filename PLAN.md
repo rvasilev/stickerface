@@ -345,22 +345,98 @@ the new image loads with the same normalized layout, adjusted for aspect-ratio
 drift (only if the images differ by >5% in aspect, warn). This is the single
 highest-value manual-mode feature: a family photo set is 10 near-identical shots.
 
-## v2 — detection (not in this milestone)
+## v2 — FaceDetector: a sticker on every face it finds
 
-- MediaPipe Tasks Vision `FaceDetector`, Apache-2.0, self-hosted from
-  `assets/models/`: no CDN, or the "nothing leaves your machine" claim is false. The
-  family ships three: `blaze_face_short_range` (tuned for close faces, the one this
-  plan named) and `blaze_face_full_range` with a `_sparse` sibling, both aimed at
-  "full-range images, like those taken with a back-facing phone camera", which is what
-  a camera-roll photo IS. Sizes are measured in `docs/DEPS.md`; which one ships is a
-  MEASUREMENT, not a taste call: a fixture with one distant face through each, and the
-  smallest that holds recall.
-- Auto-place on every detection; `expand` slider (default +20%) to cover chin/ears.
-- Detections stay *adoptable* (click a box → becomes an editable sticker) and
-  *ignorable* (drop an ignore region for a false positive); the manual
-  affordances are never removed.
-- Detection is opt-in and lazy: the model is fetched only when the user clicks
-  "Detect faces".
+One action is in scope. The user presses **Detect faces**, and every face found gets an ordinary sticker
+on it. Nothing is automatic, nothing is fetched before that press, and expressions are deliberately not
+part of it: v3 stays parked, for the reason recorded there (16x the bytes for a label layer that is a soft
+signal at best).
+
+**The mechanism, decided.** MediaPipe Tasks Vision `FaceDetector` with the short-range BlazeFace model,
+Apache-2.0 on both the runtime and the weights. Three calls, no build step:
+
+```js
+const vision = await FilesetResolver.forVisionTasks('/assets/models/mediapipe/wasm');
+const detector = await FaceDetector.createFromOptions(vision, {
+  baseOptions: { modelAssetPath: '/assets/models/blaze_face_short_range.tflite', delegate: 'CPU' },
+  runningMode: 'IMAGE',
+  minDetectionConfidence: 0.5,
+});
+const { detections } = detector.detect(image);
+```
+
+Why this and not the alternatives is recorded in `docs/DEPS.md`: the native Shape Detection API's
+`FaceDetector` is still behind a Chrome flag with no Firefox position and no Safari signal, YuNet means
+hand-writing the anchor decode and NMS, and face-api.js and `vladmandic/human` are already rejected there
+on maintenance and size.
+
+**Vendored, pinned, never a CDN.** `@mediapipe/tasks-vision@1.2.3` contributes two things:
+`vision_bundle.mjs` (~130 KB) and the wasm pair (~3 MB measured). With the model at 0.22 MB the feature is
+~3.35 MB, and the wasm is the bulk of it, which is why the wasm must stay out of the initial payload. The
+0.22 MB model is small enough to precache, so a second visit detects faces offline. Paths:
+`assets/models/mediapipe/wasm/` and `assets/models/blaze_face_short_range.tflite`.
+
+**Which model size ships is a measurement, not a taste call.** `short_range` (0.22 MB) is the default,
+since it is tuned for faces that fill a decent share of the frame and a photo the user chose to open
+usually is that. `full_range` (1.03 MB) exists for faces taken from further away, so a committed fixture
+with one small distant face decides between them: the smallest model that holds recall wins, and the loser
+is recorded as a rejected measurement rather than dropped from the record.
+
+**The placement maths is pure, and lives in `geometry.js`.** The detector returns a bounding box plus 6
+keypoints (two eyes, nose tip, mouth centre, two ears), all normalized. Sticker geometry comes from the
+keypoints, not from the box: **roll** from the eye pair, **size** from the inter-ocular distance times
+`DETECT_EXPAND` (1.2, covering chin and ears), **centre** on the face axis rather than the box centre.
+That is what puts the sticker on a tilted head instead of floating axis-aligned beside it. Degenerate
+keypoints (identical eyes, a zero-size box, a face at the frame edge) fall back to the box, and that
+fallback is a unit test rather than a hope. The inputs are pixels, so they are converted to normalized
+coordinates at the edge: nothing pixel-shaped is ever stored. There is deliberately no user-facing expand
+control in this milestone, and the constant named here is why: one testable value against a second control
+to gate.
+
+**A detection becomes an ordinary sticker.** Placement goes through the same path a manual tap uses, so a
+detected sticker is movable, resizable, rotatable and removable immediately, and no second part of the
+code knows how to add a sticker. A false positive is removed with the existing removal gesture, which is
+why there is no "ignore region" concept here: the earlier draft of this section proposed one, and it would
+have been a second path for a problem the removal gesture already solves. **One press is one undo step.**
+The store's command pattern already expresses that: a drag coalesces into a single entry, and a batch
+placement pushes one entry whose undo removes everything it added.
+
+**Failure is normal and never blocks the manual path.** The app behaves exactly as it does today when the
+wasm cannot be fetched (offline before the first detection), when the GPU delegate is refused and CPU runs
+instead, when the model finds nothing, or when the browser lacks what the runtime needs. Each case reports
+through the existing status line and leaves the manual affordances alone. Detection is never a condition
+on opening or exporting a photo, which is the manual-first rule this product is built on.
+
+### M20 acceptance criteria
+
+1. A user who never presses Detect faces downloads zero additional bytes.
+2. The press fetches the model and wasm from this origin only, with no third-party request.
+3. Every detected face receives a sticker, its roll follows a tilted fixture within a stated tolerance,
+   and its size covers the face box at `DETECT_EXPAND`.
+4. One undo returns to the pre-detection state exactly: the photo and any stickers already placed
+   unchanged.
+5. With the wasm fetch blocked, the manual journey (open, place, export) still passes and the status line
+   names the failure.
+6. Opening a photo and exporting one fetch nothing.
+
+Gates to add, and what turns each red:
+
+- `tests/e2e/detect-probe.js`, with the detector **stubbed** (a canned result injected, no model bytes): 3
+  faces give 3 stickers at the expected normalized positions, one undo removes all 3, and an empty result
+  adds nothing and says so. Deterministic, so it belongs in CI. Mutations: place from the box centre
+  instead of the keypoints (criterion 3 RED), undo once per sticker instead of once per batch (criterion 4
+  RED).
+- `tests/e2e/detect-offline-probe.js`: the model and wasm fetches blocked, then the manual journey to
+  export. Criterion 5. Mutation: gate export on detection being available (RED).
+- `tests/e2e/detect-live-probe.js`: the real 0.22 MB model against a committed fixture, asserting recall is
+  at least one face and the sticker lands on it. It needs its bytes, so it is opt-in, and red in CI for a
+  known reason, which by this repo's rule keeps it out of CI. The fixture is a synthetic or illustrated
+  face, never a real person's photo.
+- `tests/face.test.js` over the pure functions: roll from a rotated eye pair, size from eye distance, the
+  degenerate fallbacks, and the pixel to normalized conversion.
+
+Out of scope for v2: expressions and blendshapes, the 478-landmark mesh, auto-detect on load, camera
+capture, identity or recognition of any kind, a second model family, and a user-adjustable expand control.
 
 ## v3 — expression-matched emoji (an idea, not a milestone)
 
@@ -504,6 +580,7 @@ Ideas worth having (ideas only; credit `emojiface.us` if any lands):
 | **M17** | EXIF-rotated photos: a gate rather than a manual item — `tests/e2e/fixture-rotated.jpg` (`Orientation = 6`) + `tests/e2e/exif-probe.js`. The browser's orientation handling must reach the stage (portrait), the geometry (`naturalWidth/Height` are the oriented dimensions) and the export | `E2E_PROBE=tests/e2e/exif-probe.js npm run e2e` = **7/7**, and **4/7** when the probe is pointed at the un-rotated fixture | **done** (2026-11-28) |
 | **M18** | Web Share export: hand the exported Blob to `navigator.share({ files })` when `navigator.canShare({ files })` says FILES can be shared, else download; `shareOrDownload()` in `js/export.js` (platform + downloader injectable), `#export-status` names which happened | `E2E_PROBE=tests/e2e/share-probe.js npm run e2e` = 5/5, `tests/share.test.js` green, journey 27/27, `exif-probe` 7/7 | **done** (2026-11-28) |
 | **M19** | Sample photos in the empty stage ("no image? try one of these"): two or three committed sample photos so a first-time visitor can try the tool with no photo of their own — bundled assets, nothing fetched | a probe: a sample loads, takes a sticker and exports; the samples are precached for offline | not started |
+| **M20** | v2 detection: an opt-in **Detect faces** action places one ordinary sticker per detected face, sized and rolled from the 6 BlazeFace keypoints; `@mediapipe/tasks-vision@1.2.3` plus the 0.22 MB model vendored and lazy, so a user who never presses it gains zero bytes | `tests/e2e/detect-probe.js` (stubbed detector) green, `tests/e2e/detect-offline-probe.js` green, `tests/face.test.js` green, the journey and every existing gate still green, and one mutation per criterion turning it RED; `tests/e2e/detect-live-probe.js` opt-in and red in CI by design | not started |
 
 M11 (installable) and M12 (offline) shipped after M10; their records are in the status
 log below rather than as rows here.
@@ -515,6 +592,17 @@ It is a real browser, a real file upload and real pixel assertions; see
 `docs/VERIFICATION.md`. Adding Playwright later is fine; do not delete the probe.
 
 ## Status log
+
+- **2026-11-29**: v2 planned as **M20**, FaceDetector only, expressions left parked. The mechanism was
+  already decided in this file; what the milestone adds is the part that was hand-waving: the vendored file
+  list and the pinned version (`@mediapipe/tasks-vision@1.2.3`: `vision_bundle.mjs` ~130 KB plus a wasm pair
+  ~3 MB, against a 0.22 MB model), the placement maths taken from the 6 keypoints with a bounding-box
+  fallback, one undo step per press (expressible in the store's existing command pattern, the same way a
+  drag coalesces into one entry), and three gates each with the mutation that turns it red. Two things the
+  earlier draft promised were dropped, both because they were second paths to solved problems: the "ignore
+  region" for a false positive (the existing removal gesture already covers it) and a user-facing expand
+  control (a named constant is one testable value). v3 stays parked: the landmarker bundle is 3.58 MB
+  against 0.22 MB for the same detection, and the mood layer it buys is a soft signal.
 
 - **2026-11-28**: the deploy path moved into CI. Pages was `build_type: legacy` with source
   `{branch: main, /}`, so the live site was GitHub's OWN build of `main`, a different artifact from
